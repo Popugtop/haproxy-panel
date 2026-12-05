@@ -294,6 +294,38 @@ describe('где банить: мосты с маршрутом на выход'
   });
 });
 
+describe('выход с другим адресом в Remnawave (netbird)', () => {
+  it('отчёт по ноде Remnawave с адресом 100.x матчится с выходом по его aliases', async () => {
+    await put({ token: TOKEN, enabled: true, observeOnly: false, scope: 'route', headers: {} });
+    remnaNodes = [{ uuid: 'u-se', name: 'Sweden | #1', address: '100.67.38.23', ips: [] }];
+    const [ex] = await h.ctx.db.insert(schema.exits).values({ name: 'Швеция', host: '203.0.113.77', port: 8443, aliases: [] }).returning();
+    const [route] = await h.ctx.db.insert(schema.routes).values({ name: 'Швеция', slug: 'sea', snis: ['sea.example.com'] }).returning();
+    await h.ctx.db.insert(schema.routeExits).values({ routeId: route!.id, exitId: ex!.id, position: 0 });
+    await h.ctx.db.insert(schema.routeNodes).values({ routeId: route!.id, nodeId: a.id });
+    reports = [{ id: 1, ip: '198.51.100.1' }];
+    await pollOnce(h.ctx);
+
+    reports.push({ id: 2, ip: '198.51.100.81', node: 'Sweden | #1' });
+    await pollOnce(h.ctx);
+    expect((await events()).find((e) => e.reportId === 2)).toMatchObject({ action: 'skip' }); // без алиаса не совпадает
+
+    await h.ctx.db.update(schema.exits).set({ aliases: ['100.67.38.23'] }).where(eq(schema.exits.id, ex!.id));
+    reports.push({ id: 3, ip: '198.51.100.82', node: 'Sweden | #1' });
+    await pollOnce(h.ctx);
+    expect((await events()).find((e) => e.reportId === 3)).toMatchObject({ action: 'ban', nodesCount: 1 });
+    await h.ctx.db.delete(schema.routes).where(eq(schema.routes.id, route!.id));
+  });
+
+  it('API выходов сохраняет и валидирует aliases', async () => {
+    const ok = await h.admin.req('POST', '/api/exits', { name: 'X', host: '203.0.113.88', port: 443, aliases: ['100.67.1.1', ' HOST.Example '] });
+    expect(ok.status).toBe(201);
+    expect(ok.json.exit.aliases).toEqual(['100.67.1.1', 'host.example']);
+    expect((await h.admin.req('POST', '/api/exits', { name: 'Y', host: '203.0.113.89', aliases: ['bad value!'] })).status).toBe(400);
+    const up = await h.admin.req('PATCH', `/api/exits/${ok.json.exit.id}`, { name: 'X2' });
+    expect(up.json.exit.aliases).toEqual(['100.67.1.1', 'host.example']); // правка имени алиасы не стирает
+  });
+});
+
 describe('API торрент-блокера', () => {
   it('статус, события с фильтром, ручной опрос; все требуют входа', async () => {
     await put({ token: TOKEN, enabled: true, observeOnly: false, headers: {} });

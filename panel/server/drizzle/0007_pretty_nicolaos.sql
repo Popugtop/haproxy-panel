@@ -1,0 +1,1 @@
+ALTER TABLE "exits" ADD COLUMN "aliases" text[] DEFAULT '{}'::text[] NOT NULL;

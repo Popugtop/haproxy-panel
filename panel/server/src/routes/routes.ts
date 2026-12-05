@@ -18,8 +18,9 @@ const exitFields = {
   country,
   host: z.string().trim().min(1).max(255),
   port: z.number().int().min(1).max(65535),
+  aliases: z.array(z.string().trim().toLowerCase().min(1).max(255).regex(/^[a-z0-9.:_-]+$/, 'Адрес: IP или имя хоста без пробелов')).max(10),
 };
-const ExitCreate = z.object({ ...exitFields, port: exitFields.port.default(443) });
+const ExitCreate = z.object({ ...exitFields, port: exitFields.port.default(443), aliases: exitFields.aliases.default([]) });
 /** Для PATCH — без default: иначе непереданное поле молча сбросилось бы к значению по умолчанию. */
 const ExitPatch = z.object(exitFields).partial();
 
@@ -69,7 +70,7 @@ export function routeRoutes(app: FastifyInstance, ctx: Ctx): void {
 
   app.post('/api/exits', auth, async (req, reply) => {
     const b = parse(ExitCreate, req.body);
-    const value = { name: b.name, country: b.country ?? null, host: b.host.toLowerCase(), port: b.port };
+    const value = { name: b.name, country: b.country ?? null, host: b.host.toLowerCase(), port: b.port, aliases: [...new Set(b.aliases)] };
     await validateExit(db, value);
     const [e] = await db.insert(schema.exits).values(value).returning();
     await audit(db, actorOf(req), 'exit.create', { type: 'exit', id: e!.id }, { ...value }, req.ip);
@@ -82,7 +83,7 @@ export function routeRoutes(app: FastifyInstance, ctx: Ctx): void {
     const b = parse(ExitPatch, req.body);
     const [before] = await db.select().from(schema.exits).where(eq(schema.exits.id, id));
     if (!before) throw notFound('Выход не найден');
-    const value = { name: b.name ?? before.name, country: b.country === undefined ? before.country : b.country, host: (b.host ?? before.host).toLowerCase(), port: b.port ?? before.port };
+    const value = { name: b.name ?? before.name, country: b.country === undefined ? before.country : b.country, host: (b.host ?? before.host).toLowerCase(), port: b.port ?? before.port, aliases: b.aliases ? [...new Set(b.aliases)] : before.aliases };
     await validateExit(db, value, id);
     const [e] = await db.update(schema.exits).set(value).where(eq(schema.exits.id, id)).returning();
     await audit(db, actorOf(req), 'exit.update', { type: 'exit', id }, diffOf(before, value), req.ip);

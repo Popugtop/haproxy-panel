@@ -220,6 +220,7 @@ export interface ExitDto {
   country: string | null;
   host: string;
   port: number;
+  aliases: string[];
 }
 
 export interface ExitRow extends ExitDto {

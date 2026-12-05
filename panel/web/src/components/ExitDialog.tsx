@@ -16,17 +16,19 @@ export function ExitDialog({ open, onClose, exit, onSaved }: { open: boolean; on
   const [country, setCountry] = useState<string[]>([]);
   const [host, setHost] = useState('');
   const [port, setPort] = useState('443');
+  const [aliases, setAliases] = useState('');
 
   useOnOpen(open, () => {
     setName(exit?.name ?? '');
     setCountry(exit?.country ? [exit.country] : []);
     setHost(exit?.host ?? '');
     setPort(String(exit?.port ?? 443));
+    setAliases(exit?.aliases?.join(', ') ?? '');
   });
 
   const save = useMutation({
     mutationFn: () => {
-      const body = { name: name.trim(), country: country[0] ?? null, host: host.trim(), port: Number(port) };
+      const body = { name: name.trim(), country: country[0] ?? null, host: host.trim(), port: Number(port), aliases: aliases.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean) };
       return exit ? api.patch<{ exit: ExitDto }>(`/api/exits/${exit.id}`, body) : api.post<{ exit: ExitDto }>('/api/exits', body);
     },
     onSuccess: (r) => {
@@ -48,6 +50,7 @@ export function ExitDialog({ open, onClose, exit, onSaved }: { open: boolean; on
             <Field label="Адрес выхода" help="IP-адрес зарубежной ноды."><TextInput value={host} onUpdate={setHost} placeholder="203.0.113.21" controlProps={{ className: 'mono' }} /></Field>
             <Field label="Порт"><TextInput value={port} onUpdate={setPort} controlProps={{ className: 'mono', inputMode: 'numeric' }} /></Field>
           </div>
+          <Field label="Адреса в Remnawave (необязательно)" help="Если у этой машины в Remnawave другой адрес (например, netbird 100.x), впишите его: так торрент-блокер поймёт, что отчёт по ноде Remnawave относится к этому выходу. Через запятую."><TextInput value={aliases} onUpdate={setAliases} placeholder="100.67.38.23" controlProps={{ className: 'mono' }} /></Field>
           {exit && <Notice theme="info">Адрес и порт попадут в конфиг всех нод, где этот выход используется. Изменения нужно применить на каждой ноде.</Notice>}
           {save.isError && <Notice theme="danger">{save.error instanceof ApiError ? save.error.message : 'Не удалось сохранить выход'}</Notice>}
         </div>

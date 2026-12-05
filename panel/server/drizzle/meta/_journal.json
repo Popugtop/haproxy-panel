@@ -50,6 +50,13 @@
       "when": 1793983284078,
       "tag": "0006_stage3",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796457523582,
+      "tag": "0007_pretty_nicolaos",
+      "breakpoints": true
     }
   ]
 }

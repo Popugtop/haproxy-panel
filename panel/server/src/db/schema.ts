@@ -285,6 +285,8 @@ export const exits = pgTable(
     country: text('country'),
     host: text('host').notNull(),
     port: integer('port').notNull().default(443),
+    /** Другие адреса этой же машины (например, netbird 100.x у ноды Remnawave): по ним торрент-блокер узнаёт выход. */
+    aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),
     isDemo: boolean('is_demo').notNull().default(false),
     createdAt: ts('created_at').notNull().defaultNow(),
   },

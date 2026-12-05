@@ -180,7 +180,7 @@ async function bridgesFor(db: DB, r: TorrentReport, remnaNodes: TorrentState['re
   const rn = remnaNodes.find((n) => (r.nodeUuid && n.uuid === r.nodeUuid) || n.name.toLowerCase() === r.nodeName.toLowerCase());
   if (!rn) return { skip: `ноды Remnawave «${r.nodeName}» нет в списке нод (проверьте право nodes:list у токена) — не знаю, на какие мосты банить; можно выбрать «на всех мостах» в настройках` };
   const hosts = new Set(rn.hosts);
-  const exits = (await db.select({ id: schema.exits.id, host: schema.exits.host }).from(schema.exits)).filter((e) => hosts.has(e.host.toLowerCase()));
+  const exits = (await db.select({ id: schema.exits.id, host: schema.exits.host, aliases: schema.exits.aliases }).from(schema.exits)).filter((e) => [e.host, ...e.aliases].some((a) => hosts.has(a.toLowerCase())));
   if (exits.length === 0) return { skip: `ни один выход панели не совпадает с нодой Remnawave «${rn.name}»: мосты на неё не ведут` };
   const rows = await db
     .selectDistinct({ nodeId: schema.routeNodes.nodeId })
