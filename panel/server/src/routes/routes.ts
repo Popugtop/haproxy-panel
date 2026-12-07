@@ -1,4 +1,5 @@
-import { RunChecksDataSchema } from '@popug/protocol';
+import { CloseCode, RunChecksDataSchema } from '@popug/protocol';
+import { isIP } from 'node:net';
 import { desc, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -6,7 +7,10 @@ import type { Ctx } from '../app.js';
 import { schema } from '../db/index.js';
 import { actorOf, audit, diffOf } from '../lib/audit.js';
 import { checkHistory, ingestAgentChecks, pairStatuses, pushChecks, runPanelChecks, worst } from '../lib/checks.js';
+import { issueEnrollment } from '../lib/enroll.js';
+import { fwStatus, syncExit } from '../lib/exitfw.js';
 import { firewallHints } from '../lib/firewall.js';
+import { nodeStatus } from '../lib/nodes.js';
 import { HttpError, notFound, parse, requireAuth } from '../lib/http.js';
 import { configState, countRoutesOfExit, loadRoutes, nodesOfExit, normalizeSnis, saveRoute, validateExit, validateRoute, type RouteFull } from '../lib/routes.js';
 
@@ -57,7 +61,51 @@ export function routeRoutes(app: FastifyInstance, ctx: Ctx): void {
   app.get('/api/exits', auth, async () => {
     const list = await db.select().from(schema.exits).orderBy(schema.exits.name);
     const used = await db.select({ exitId: schema.routeExits.exitId, routeId: schema.routeExits.routeId }).from(schema.routeExits);
-    return { exits: list.map((e) => ({ ...e, routes: used.filter((u) => u.exitId === e.id).length })) };
+    const agents = new Map((await db.select().from(schema.nodes).where(eq(schema.nodes.role, 'exit'))).map((n) => [n.id, n]));
+    return {
+      exits: list.map((e) => {
+        const n = e.agentNodeId ? agents.get(e.agentNodeId) : undefined;
+        return {
+          ...e,
+          routes: used.filter((u) => u.exitId === e.id).length,
+          agent: n ? { nodeId: n.id, status: nodeStatus(n, registry), version: n.agentVersion, firewall: fwStatus(n.id) } : null,
+        };
+      }),
+    };
+  });
+
+  /**
+   * Агент на сервере выхода: сам открывает в ufw порт выхода для всех мостов. Один агент на сервер: выходы с тем же
+   * адресом используют его же. Возвращает команду установки (токен показывается один раз).
+   */
+  app.post('/api/exits/:id/agent', auth, async (req, reply) => {
+    const { id } = parse(Id, req.params);
+    const [e] = await db.select().from(schema.exits).where(eq(schema.exits.id, id));
+    if (!e) throw notFound('Выход не найден');
+    let nodeId = e.agentNodeId;
+    if (!nodeId) {
+      const [same] = await db.select({ nodeId: schema.exits.agentNodeId }).from(schema.exits).where(eq(schema.exits.host, e.host));
+      const shared = (await db.select({ nodeId: schema.exits.agentNodeId }).from(schema.exits).where(eq(schema.exits.host, e.host))).find((x) => x.nodeId)?.nodeId ?? same?.nodeId ?? null;
+      if (shared) nodeId = shared;
+      else {
+        const [n] = await db.insert(schema.nodes).values({ name: `Выход · ${e.name}`, role: 'exit', ip: isIP(e.host) ? e.host : null }).returning();
+        nodeId = n!.id;
+      }
+      await db.update(schema.exits).set({ agentNodeId: nodeId }).where(eq(schema.exits.id, id));
+    }
+    const enrollment = await issueEnrollment(db, ctx.config.publicUrl, nodeId, true);
+    await audit(db, actorOf(req), 'exit.agent_enroll', { type: 'exit', id }, { name: e.name }, req.ip);
+    reply.code(201);
+    return { enrollment };
+  });
+
+  /** Принудительный пересчёт правил фаервола выхода. */
+  app.post('/api/exits/:id/firewall/sync', auth, async (req) => {
+    const { id } = parse(Id, req.params);
+    const [e] = await db.select().from(schema.exits).where(eq(schema.exits.id, id));
+    if (!e) throw notFound('Выход не найден');
+    if (!e.agentNodeId) throw new HttpError(409, 'no_agent', 'На этом выходе нет агента: установите его кнопкой «Агент».');
+    return { firewall: await syncExit(ctx, e.agentNodeId) };
   });
 
   /** Готовые команды для фаервола выхода: IP мостов с маршрутом на него и порт выхода. */
@@ -88,6 +136,7 @@ export function routeRoutes(app: FastifyInstance, ctx: Ctx): void {
     const [e] = await db.update(schema.exits).set(value).where(eq(schema.exits.id, id)).returning();
     await audit(db, actorOf(req), 'exit.update', { type: 'exit', id }, diffOf(before, value), req.ip);
     await pushChecks(ctx, await nodesOfExit(db, id));
+    if (before.port !== value.port && before.agentNodeId) void syncExit(ctx, before.agentNodeId);
     return { exit: e, affectedNodes: (await nodesOfExit(db, id)).length };
   });
 
@@ -98,6 +147,14 @@ export function routeRoutes(app: FastifyInstance, ctx: Ctx): void {
     const used = await countRoutesOfExit(db, id);
     if (used.length) throw new HttpError(409, 'in_use', `Выход используется в маршрутах: ${used.map((u) => u.name).join(', ')}. Сначала уберите его оттуда.`);
     await db.delete(schema.exits).where(eq(schema.exits.id, id));
+    // Агент на сервере больше не нужен, если на нём не осталось выходов.
+    if (e.agentNodeId) {
+      const left = await db.select({ id: schema.exits.id }).from(schema.exits).where(eq(schema.exits.agentNodeId, e.agentNodeId));
+      if (left.length === 0) {
+        registry.close(e.agentNodeId, CloseCode.KeyRevoked, 'выход удалён');
+        await db.delete(schema.nodes).where(eq(schema.nodes.id, e.agentNodeId));
+      }
+    }
     await audit(db, actorOf(req), 'exit.delete', { type: 'exit', id }, { name: e.name, host: e.host, port: e.port }, req.ip);
     return { ok: true };
   });

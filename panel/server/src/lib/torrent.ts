@@ -147,7 +147,7 @@ interface Env {
 }
 
 async function makeEnv(ctx: Ctx, s: RemnaSettings, st: TorrentState, now: Date): Promise<Env> {
-  const nodes = await ctx.db.select({ id: schema.nodes.id }).from(schema.nodes).where(isNull(schema.nodes.keyRevokedAt));
+  const nodes = await ctx.db.select({ id: schema.nodes.id }).from(schema.nodes).where(and(isNull(schema.nodes.keyRevokedAt), eq(schema.nodes.role, 'bridge')));
   return { now, infra: await infraIps(ctx.db), remnaIps: new Set(st.allowIps), manual: allowlistMatcher(s.allowlist), nodeIds: nodes.map((n) => n.id), remnaNodes: st.remnaNodes ?? [] };
 }
 

@@ -16,6 +16,7 @@ import (
 	"popug-bridges/agent/internal/apply"
 	"popug-bridges/agent/internal/bans"
 	"popug-bridges/agent/internal/checks"
+	"popug-bridges/agent/internal/firewall"
 	"popug-bridges/agent/internal/haproxy"
 	"popug-bridges/agent/internal/proto"
 	"popug-bridges/agent/internal/update"
@@ -26,6 +27,7 @@ type Dispatcher struct {
 	Applier       *apply.Applier
 	Checks        *checks.Runner
 	Bans          *bans.Manager
+	Firewall      *firewall.Manager
 	Updater       *update.Updater
 	// Clients отдаёт живую таблицу клиентов; задаётся клиентом агента.
 	Clients  func(ctx context.Context) (any, error)
@@ -43,6 +45,7 @@ func New(haproxyConfig string) *Dispatcher {
 		proto.OpGetClients:  d.getClients,
 		proto.OpUpdateAgent: d.updateAgent,
 		proto.OpProbeExit:   d.probeExit,
+		proto.OpSyncAllow:   d.syncAllow,
 	}
 	return d
 }
@@ -154,4 +157,19 @@ func (d *Dispatcher) probeExit(ctx context.Context, cmd proto.Cmd) (any, error) 
 	}
 	r := probe(ctx, proto.CheckTarget{Host: a.Host, Port: a.Port, SNI: a.SNI, Proxy: a.Proxy})
 	return map[string]any{"ok": r.OK, "ms": r.Ms, "error": r.Error}, nil
+}
+
+// syncAllow приводит allow-правила ufw на этом сервере к списку «IP моста → порт». Только добавляет и удаляет
+// правила со своим комментарием; без ufw или при выключенном ufw ничего не меняет (см. пакет firewall).
+func (d *Dispatcher) syncAllow(ctx context.Context, cmd proto.Cmd) (any, error) {
+	if d.Firewall == nil {
+		return nil, errors.New("управление фаерволом не настроено на агенте")
+	}
+	var a struct {
+		Rules []firewall.Rule `json:"rules"`
+	}
+	if err := json.Unmarshal(cmd.Args, &a); err != nil {
+		return nil, fmt.Errorf("некорректные аргументы sync_allow: %w", err)
+	}
+	return d.Firewall.Sync(ctx, a.Rules)
 }

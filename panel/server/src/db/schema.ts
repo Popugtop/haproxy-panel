@@ -79,6 +79,8 @@ export const nodes = pgTable('nodes', {
   defaultIpLimitMbit: integer('default_ip_limit_mbit'),
   /** Адрес, по которому панель проверяет мост снаружи (например, netbird 100.x), если публичный IP недоступен с сервера панели. */
   probeHost: text('probe_host'),
+  /** bridge — мост с HAProxy; exit — сервер-выход, на нём агент только открывает порт мостам в ufw. */
+  role: text('role').notNull().default('bridge'),
   createdAt: ts('created_at').notNull().defaultNow(),
 
   // агент
@@ -289,6 +291,8 @@ export const exits = pgTable(
     port: integer('port').notNull().default(443),
     /** Другие адреса этой же машины (например, netbird 100.x у ноды Remnawave): по ним торрент-блокер узнаёт выход. */
     aliases: text('aliases').array().notNull().default(sql`'{}'::text[]`),
+    /** Нода-агент на этом сервере (роль exit): она держит порт открытым для мостов. */
+    agentNodeId: uuid('agent_node_id').references(() => nodes.id, { onDelete: 'set null' }),
     isDemo: boolean('is_demo').notNull().default(false),
     createdAt: ts('created_at').notNull().defaultNow(),
   },

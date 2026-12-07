@@ -18,8 +18,17 @@ say()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m  %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mxx\033[0m  %s\n' "$*" >&2; exit 1; }
 
-TOKEN="${1:-}"
-[ "$TOKEN" = "--update" ] && TOKEN=""
+# Режим «выход»: сервер, на который мосты пробрасывают трафик. HAProxy и nftables там не нужны, агент только держит
+# в ufw порт открытым для мостов. Выбирается флагом --exit и запоминается в $CONF_DIR/role для последующих обновлений.
+TOKEN=""; ROLE="bridge"
+for arg in "$@"; do
+  case "$arg" in
+    --exit) ROLE="exit" ;;
+    --update) ;;
+    *) TOKEN="$arg" ;;
+  esac
+done
+if [ -f /etc/popug-agent/role ] && [ "$(cat /etc/popug-agent/role 2>/dev/null)" = "exit" ]; then ROLE="exit"; fi
 
 [ "$(id -u)" -eq 0 ] || die "запустите от root (sudo bash)"
 command -v systemctl >/dev/null || die "нужен systemd"
@@ -98,9 +107,15 @@ ensure_firewall_tools() {
     warn "nft не найден: установите nftables вручную, иначе баны клиентов работать не будут"
   fi
 }
-ensure_firewall_tools
+if [ "$ROLE" = "exit" ]; then
+  say "режим «выход»: HAProxy не ставлю, агент будет открывать порт для мостов в ufw"
+else
+  ensure_firewall_tools
+fi
 
-if command -v haproxy >/dev/null; then
+if [ "$ROLE" = "exit" ]; then
+  :
+elif command -v haproxy >/dev/null; then
   HV="$(haproxy_version)"
   say "HAProxy ${HV:-?} уже установлен, конфиг не трогаю"
   if [ -n "$HV" ] && ! version_ge "$HV" "$MIN_HAPROXY"; then
@@ -133,6 +148,7 @@ install -m 0755 "$TMP/popug-agent" "$BIN.new"
 mv -f "$BIN.new" "$BIN"
 install -m 0644 "$TMP/popug-agent.service" "$UNIT"
 install -d -m 0755 "$CONF_DIR"
+if [ "$ROLE" = "exit" ]; then echo exit > "$CONF_DIR/role"; fi
 
 if [ -n "$TOKEN" ]; then
   say "регистрирую ноду в панели"
@@ -145,7 +161,7 @@ systemctl restart popug-agent
 say "агент $("$BIN" version) запущен: systemctl status popug-agent, логи: journalctl -u popug-agent -f"
 
 SOCK=/run/haproxy/admin.sock
-if [ ! -S "$SOCK" ]; then
+if [ "$ROLE" != "exit" ] && [ ! -S "$SOCK" ]; then
   warn "stats-сокет HAProxy $SOCK не найден. Агент будет работать, но метрики HAProxy появятся, когда в global будет строка:"
   warn "  stats socket $SOCK mode 660 level admin"
   warn "(панель добавит её сама при применении конфига; существующий конфиг установщик не меняет)"

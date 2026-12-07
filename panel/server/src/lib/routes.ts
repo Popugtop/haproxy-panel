@@ -172,7 +172,7 @@ export async function validateRoute(db: DB, input: RouteInput, selfId?: string):
     if (found.length !== new Set(input.exitIds).size) throw new HttpError(400, 'validation', 'Один из выходов не найден');
   }
   if (input.nodeIds.length) {
-    const found = await db.select({ id: schema.nodes.id }).from(schema.nodes).where(inArray(schema.nodes.id, input.nodeIds));
+    const found = await db.select({ id: schema.nodes.id }).from(schema.nodes).where(and(inArray(schema.nodes.id, input.nodeIds), eq(schema.nodes.role, 'bridge')));
     if (found.length !== new Set(input.nodeIds).size) throw new HttpError(400, 'validation', 'Одна из нод не найдена');
   }
   if (!input.enabled || input.snis.length === 0 || input.nodeIds.length === 0) return;

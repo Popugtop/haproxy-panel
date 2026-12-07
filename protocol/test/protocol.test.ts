@@ -27,7 +27,7 @@ describe('фикстуры протокола', () => {
   it('welcome и cmd проходят PanelMessageSchema', () => {
     expect(PanelMessageSchema.safeParse(fx('welcome.json')).success).toBe(true);
     expect(PanelMessageSchema.safeParse(fx('cmd_get_config.json')).success).toBe(true);
-    for (const n of ['cmd_apply_config.json', 'cmd_apply_bans.json', 'cmd_get_clients.json', 'cmd_update_agent.json', 'cmd_run_checks.json', 'cmd_probe_exit.json', 'checks_config.json']) expect(PanelMessageSchema.safeParse(fx(n)).success, n).toBe(true);
+    for (const n of ['cmd_apply_config.json', 'cmd_apply_bans.json', 'cmd_get_clients.json', 'cmd_update_agent.json', 'cmd_run_checks.json', 'cmd_probe_exit.json', 'cmd_sync_allow.json', 'checks_config.json']) expect(PanelMessageSchema.safeParse(fx(n)).success, n).toBe(true);
     expect(ChecksConfigSchema.parse(fx('checks_config.json')).targets[0]!.proxy).toBe(true);
     expect(ApplyResultSchema.parse(fx('result_apply_config.json').data).rolledBack).toBe(true);
     expect(WelcomeSchema.parse(fx('welcome.json')).protocol).toBe(PROTOCOL_VERSION);
@@ -47,7 +47,7 @@ describe('фикстуры протокола', () => {
   it('каждая фикстура лежит в одном из тестов (нет забытых файлов)', () => {
     const known = new Set([
       'hello.json', 'metrics.json', 'result_get_config.json', 'welcome.json', 'cmd_get_config.json', 'enroll_response.json',
-      'cmd_apply_config.json', 'cmd_apply_bans.json', 'cmd_get_clients.json', 'cmd_update_agent.json', 'cmd_run_checks.json', 'cmd_probe_exit.json', 'checks.json', 'checks_config.json', 'result_apply_config.json',
+      'cmd_apply_config.json', 'cmd_apply_bans.json', 'cmd_get_clients.json', 'cmd_update_agent.json', 'cmd_run_checks.json', 'cmd_probe_exit.json', 'cmd_sync_allow.json', 'checks.json', 'checks_config.json', 'result_apply_config.json',
       'config_policy.json', // политика директив: проверяется в тестах панели и агента
     ]);
     for (const f of readdirSync(dir)) expect(known.has(f), f).toBe(true);

@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { isIP } from 'node:net';
 import { type DB, schema } from '../db/index.js';
 
@@ -28,22 +28,19 @@ export function firewallCommands(port: number, ips: string[]): Pick<FirewallHint
   return { ufw, iptables };
 }
 
-/** Что открыть на фаерволе выхода, чтобы мосты могли до него достучаться. */
+/** Что открыть на фаерволе выхода: все мосты (а не только те, у которых уже есть маршрут), чтобы новый мост сразу работал. */
 export async function firewallHints(db: DB, exit: { id: string; port: number }): Promise<FirewallHints> {
-  const rows = await db
-    .selectDistinct({ nodeId: schema.nodes.id, name: schema.nodes.name, ip: schema.nodes.ip })
-    .from(schema.routeExits)
-    .innerJoin(schema.routes, and(eq(schema.routes.id, schema.routeExits.routeId), eq(schema.routes.enabled, true)))
-    .innerJoin(schema.routeNodes, eq(schema.routeNodes.routeId, schema.routes.id))
-    .innerJoin(schema.nodes, eq(schema.nodes.id, schema.routeNodes.nodeId))
-    .where(eq(schema.routeExits.exitId, exit.id))
-    .orderBy(schema.nodes.name);
+  const rows = await db.select({ nodeId: schema.nodes.id, name: schema.nodes.name, ip: schema.nodes.ip }).from(schema.nodes).where(eq(schema.nodes.role, 'bridge')).orderBy(schema.nodes.name);
   const bridges: FirewallBridge[] = [];
   const noIp: string[] = [];
+  const seen = new Set<string>();
   for (const r of rows) {
     const ip = r.ip?.trim() ?? '';
-    if (isIP(ip) !== 0) bridges.push({ nodeId: r.nodeId, name: r.name, ip });
-    else noIp.push(r.name);
+    if (isIP(ip) === 0) noIp.push(r.name);
+    else if (!seen.has(ip)) {
+      seen.add(ip);
+      bridges.push({ nodeId: r.nodeId, name: r.name, ip });
+    }
   }
   return { port: exit.port, bridges, noIp, ...firewallCommands(exit.port, bridges.map((b) => b.ip)) };
 }

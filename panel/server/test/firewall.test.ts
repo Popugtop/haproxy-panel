@@ -29,28 +29,18 @@ describe('firewallHints', () => {
   }, 60_000);
   afterAll(() => db.close());
 
-  it('берёт мосты только из включённых маршрутов на этот выход; мост без IP попадает в noIp', async () => {
+  it('берёт все мосты независимо от маршрутов; мост без IP — в noIp; сервер-выход не считается мостом', async () => {
     const [exit] = await db.db.insert(schema.exits).values({ name: 'de', host: '203.0.113.9', port: 7444 }).returning();
-    const [other] = await db.db.insert(schema.exits).values({ name: 'nl', host: '203.0.113.10', port: 443 }).returning();
-    const a = await makeNode(db.db, { name: 'a', ip: '45.88.176.156' });
-    const b = await makeNode(db.db, { name: 'b', ip: null });
-    const c = await makeNode(db.db, { name: 'c', ip: '31.129.103.45' });
-    const d = await makeNode(db.db, { name: 'd', ip: '198.51.100.1' });
-    const mk = async (slug: string, enabled: boolean, exitId: string, nodes: string[]) => {
-      const [r] = await db.db.insert(schema.routes).values({ name: slug, slug, enabled }).returning();
-      await db.db.insert(schema.routeExits).values({ routeId: r!.id, exitId });
-      await db.db.insert(schema.routeNodes).values(nodes.map((nodeId) => ({ routeId: r!.id, nodeId })));
-    };
-    await mk('de', true, exit!.id, [a.id, b.id, c.id]);
-    await mk('de2', true, exit!.id, [a.id]); // дубль моста не удваивает правило
-    await mk('off', false, exit!.id, [d.id]); // выключенный маршрут не открывает порт
-    await mk('nl', true, other!.id, [d.id]); // другой выход
-
+    await makeNode(db.db, { name: 'a', ip: '45.88.176.156' });
+    await makeNode(db.db, { name: 'b', ip: null });
+    await makeNode(db.db, { name: 'c', ip: '31.129.103.45' });
+    await makeNode(db.db, { name: 'dup', ip: '31.129.103.45' }); // тот же IP не удваивает правило
+    await makeNode(db.db, { name: 'агент выхода', ip: '203.0.113.9', role: 'exit' });
     const h = await firewallHints(db.db, exit!);
     expect(h.port).toBe(7444);
     expect(h.bridges.map((x) => x.ip)).toEqual(['45.88.176.156', '31.129.103.45']);
     expect(h.noIp).toEqual(['b']);
     expect(h.ufw.split('\n')).toHaveLength(2);
-    expect(h.ufw).not.toContain('198.51.100.1');
+    expect(h.ufw).not.toContain('203.0.113.9 to');
   });
 });

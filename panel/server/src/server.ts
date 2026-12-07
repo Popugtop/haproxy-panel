@@ -5,6 +5,7 @@ import { connect } from './db/index.js';
 import { purgeDemo, startDemo } from './demo.js';
 import { startPanelChecker } from './lib/checks.js';
 import { purgeAlerts, startAlertEngine } from './lib/alerts.js';
+import { startExitFirewall } from './lib/exitfw.js';
 import { purgeExpiredBans } from './lib/bans.js';
 import { startMaintenance } from './lib/rollup.js';
 import { purgeTorrentEvents, startTorrentPoller } from './lib/torrent.js';
@@ -26,6 +27,7 @@ const stopMaintenance = startMaintenance(db, app.log);
 const stopChecker = config.DEMO ? () => {} : startPanelChecker(ctx, app.log);
 
 // Алерты работают и в демо (на сидированных данных). Опрос Remnawave — только вне демо: настоящих токенов там нет.
+const stopExitFw = config.DEMO ? () => undefined : startExitFirewall(ctx);
 const stopAlerts = startAlertEngine(ctx, app.log, { graceMs: config.DEMO ? 20_000 : 60_000 });
 const stopTorrent = config.DEMO ? () => {} : startTorrentPoller(ctx, app.log);
 const purge = () => Promise.all([purgeTorrentEvents(db), purgeAlerts(db), purgeExpiredBans(db)]).catch((err) => app.log.error({ err }, 'очистка старых записей не удалась'));
@@ -38,6 +40,7 @@ const shutdown = async (sig: string) => {
   stopMaintenance();
   stopChecker();
   stopAlerts();
+  stopExitFw();
   stopTorrent();
   clearInterval(purgeTimer);
   stopDemo();

@@ -5,7 +5,8 @@ import { z } from 'zod';
 import type { Ctx } from '../app.js';
 import { schema } from '../db/index.js';
 import { actorOf, audit, diffOf } from '../lib/audit.js';
-import { randomToken, sha256Hex } from '../lib/crypto.js';
+import { issueEnrollment as issueEnroll } from '../lib/enroll.js';
+import { scheduleExitSync } from '../lib/exitfw.js';
 import { HttpError, notFound, parse, requireAuth } from '../lib/http.js';
 import {
   backendTraffic, liveSummary, LIVE_STALE_MS, NodeInput, nodeStatus, nodeSummaries, publicNode, toDbValues, type NodeRow,
@@ -14,7 +15,6 @@ import { quotaUsage, traffic24h } from '../lib/quota.js';
 import { forbiddenDirectives } from '../lib/render.js';
 import { RANGES, fleetSeries, nodeSeries, type RangeKey } from '../lib/series.js';
 
-export const ENROLL_TTL_MS = 24 * 3600e3;
 
 const Id = z.object({ id: z.string().uuid() });
 const SeriesQuery = z.object({ range: z.enum(Object.keys(RANGES) as [RangeKey, ...RangeKey[]]).default('6h') });
@@ -30,12 +30,7 @@ export function nodeRoutes(app: FastifyInstance, ctx: Ctx): void {
   };
 
   /** Новый одноразовый токен (прежний перестаёт действовать). Показывается один раз. */
-  const issueEnrollment = async (nodeId: string) => {
-    const token = randomToken('enr', 24);
-    const expiresAt = new Date(Date.now() + ENROLL_TTL_MS);
-    await db.update(schema.nodes).set({ enrollTokenHash: sha256Hex(token), enrollExpiresAt: expiresAt }).where(eq(schema.nodes.id, nodeId));
-    return { token, expiresAt, command: `curl -fsSL ${config.publicUrl}/install.sh | bash -s -- ${token}` };
-  };
+  const issueEnrollment = (nodeId: string) => issueEnroll(db, config.publicUrl, nodeId);
 
   app.get('/api/nodes', auth, async () => ({ nodes: await nodeSummaries(db, registry) }));
 
@@ -48,6 +43,7 @@ export function nodeRoutes(app: FastifyInstance, ctx: Ctx): void {
     const enrollment = await issueEnrollment(n!.id);
     await audit(db, actorOf(req), 'node.enrollment_token', { type: 'node', id: n!.id }, undefined, req.ip);
     reply.code(201);
+    scheduleExitSync(ctx);
     return { node: publicNode((await load(n!.id)), registry), enrollment };
   });
 
@@ -94,6 +90,7 @@ export function nodeRoutes(app: FastifyInstance, ctx: Ctx): void {
     const after = await load(id);
     const pick = (n: NodeRow) => Object.fromEntries(Object.keys(values).map((k) => [k, (n as Record<string, unknown>)[k]]));
     await audit(db, actorOf(req), 'node.update', { type: 'node', id }, diffOf(pick(before), pick(after)), req.ip);
+    if (before.ip !== after.ip) scheduleExitSync(ctx); // IP моста изменился: на выходах нужно открыть новый и закрыть старый
     return { node: publicNode(after, registry) };
   });
 
@@ -122,6 +119,7 @@ export function nodeRoutes(app: FastifyInstance, ctx: Ctx): void {
     await db.delete(schema.nodes).where(eq(schema.nodes.id, id));
     ctx.ingestor.forget(id);
     await audit(db, actorOf(req), 'node.delete', { type: 'node', id }, { name: n.name }, req.ip);
+    scheduleExitSync(ctx); // мост удалён: убираем его из правил выходов
     return { ok: true };
   });
 

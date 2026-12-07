@@ -104,7 +104,7 @@ export function liveSummary(l: LiveData): NonNullable<NodeSummary['live']> {
 export const LIVE_STALE_MS = 60_000;
 
 export async function nodeSummaries(db: DB, registry: Registry, now = new Date()): Promise<NodeSummary[]> {
-  const rows = await db.select().from(schema.nodes).orderBy(schema.nodes.name);
+  const rows = await db.select().from(schema.nodes).where(eq(schema.nodes.role, 'bridge')).orderBy(schema.nodes.name);
   const lives = await db.select().from(schema.nodeLive);
   const byId = new Map(lives.map((l) => [l.nodeId, l]));
   return Promise.all(

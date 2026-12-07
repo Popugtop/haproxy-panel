@@ -27,7 +27,7 @@ export function configRoutes(app: FastifyInstance, ctx: Ctx): void {
    * который никто не видел (ручной или изменённый вручную), был бы заменён без просмотра диффа. Остальные — только по одной.
    */
   app.get('/api/config/pending', auth, async () => {
-    const nodes = await db.select().from(schema.nodes).orderBy(schema.nodes.name);
+    const nodes = await db.select().from(schema.nodes).where(eq(schema.nodes.role, 'bridge')).orderBy(schema.nodes.name);
     const out = await Promise.all(
       nodes.map(async (n) => {
         const st = await configState(db, n);

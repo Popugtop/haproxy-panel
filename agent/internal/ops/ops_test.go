@@ -8,9 +8,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"popug-bridges/agent/internal/apply"
 	"popug-bridges/agent/internal/checks"
+	"popug-bridges/agent/internal/firewall"
 	"strings"
 	"testing"
 
@@ -137,4 +139,28 @@ func TestProbeExit(t *testing.T) {
 			t.Fatalf("плохие аргументы приняты: %s", bad)
 		}
 	}
+}
+
+func TestSyncAllowValidatesAndNeedsFirewall(t *testing.T) {
+	d := New("/nonexistent")
+	call := func(args string) proto.Result {
+		return d.Handle(context.Background(), proto.Cmd{ID: "s1", Op: proto.OpSyncAllow, Args: json.RawMessage(args)})
+	}
+	if r := call(`{"rules":[]}`); r.OK { // Firewall не задан
+		t.Fatal("без менеджера фаервола операция должна отказывать")
+	}
+	d.Firewall = firewall.New()
+	d.Firewall.Run = noUfw{}
+	if r := call(`{"rules":[{"ip":"1.1.1.1; ls","port":443}]}`); r.OK {
+		t.Fatal("мусорный IP принят")
+	}
+	if r := call(`{"rules":[{"ip":"203.0.113.5","port":7444}]}`); !r.OK {
+		t.Fatalf("%+v", r)
+	}
+}
+
+type noUfw struct{}
+
+func (noUfw) Run(context.Context, ...string) ([]byte, error) {
+	return nil, &exec.Error{Name: "ufw", Err: exec.ErrNotFound}
 }

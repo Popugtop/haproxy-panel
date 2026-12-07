@@ -24,7 +24,7 @@ export const CloseCode = {
 } as const;
 
 /** Фиксированный набор операций, которые панель может попросить агента выполнить. */
-export const OPS = ['ping', 'get_config', 'apply_config', 'run_checks', 'apply_bans', 'get_clients', 'update_agent', 'probe_exit'] as const;
+export const OPS = ['ping', 'get_config', 'apply_config', 'run_checks', 'apply_bans', 'get_clients', 'update_agent', 'probe_exit', 'sync_allow'] as const;
 export type Op = (typeof OPS)[number];
 
 const int = z.number().int();
@@ -258,6 +258,22 @@ export const ProbeArgsSchema = z.object({
 });
 export type ProbeArgs = z.infer<typeof ProbeArgsSchema>;
 
+/** Правила для фаервола сервера-выхода: каждому мосту открыт порт. */
+export const SyncAllowArgsSchema = z.object({
+  rules: z.array(z.object({ ip: z.string().min(2).max(45), port: z.number().int().min(1).max(65535) })).max(500),
+});
+export type SyncAllowArgs = z.infer<typeof SyncAllowArgsSchema>;
+
+/** Ответ на sync_allow: ufw — правила синхронизированы; none — фаервола нет или он выключен. */
+export const SyncAllowDataSchema = z.object({
+  firewall: z.enum(['ufw', 'none']),
+  added: nonneg,
+  removed: nonneg,
+  total: nonneg,
+  note: z.string().max(300).optional(),
+});
+export type SyncAllowData = z.infer<typeof SyncAllowDataSchema>;
+
 export const CmdSchema = z.discriminatedUnion('op', [
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('ping') }),
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('get_config') }),
@@ -267,6 +283,7 @@ export const CmdSchema = z.discriminatedUnion('op', [
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('get_clients') }),
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('update_agent'), args: UpdateArgsSchema }),
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('probe_exit'), args: ProbeArgsSchema }),
+  z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('sync_allow'), args: SyncAllowArgsSchema }),
 ]);
 export type Cmd = z.infer<typeof CmdSchema>;
 export const PanelMessageSchema = z.union([WelcomeSchema, CmdSchema, ChecksConfigSchema]);

@@ -18,7 +18,8 @@
     "apply_bans",
     "get_clients",
     "update_agent",
-    "probe_exit"
+    "probe_exit",
+    "sync_allow"
   ],
   "addrs": [
     "203.0.113.21"

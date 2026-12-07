@@ -11,6 +11,7 @@ import { randomToken, sha256Hex } from '../lib/crypto.js';
 import { HttpError, parse } from '../lib/http.js';
 import type { AgentConn } from '../lib/registry.js';
 import { ingestAgentChecks, pushChecks } from '../lib/checks.js';
+import { scheduleExitSync, syncExit } from '../lib/exitfw.js';
 import { fullSyncBans } from '../lib/bans.js';
 import { reconcile } from '../lib/routes.js';
 
@@ -148,6 +149,9 @@ export function agentRoutes(app: FastifyInstance, ctx: Ctx): void {
             socket.send(JSON.stringify({ t: 'welcome', protocol: PROTOCOL_VERSION, serverTime: Date.now(), nodeId: node.id, metricsIntervalSec: METRICS_INTERVAL_SEC }));
             log.info({ agentVersion: m.agentVersion, haproxy: m.haproxy.version }, 'агент подключён');
             await pushChecks(ctx, [node.id]);
+            // Сервер-выход подключился: сразу открываем порт всем уже существующим мостам. Новый мост (или его новый IP) — пересчёт всех выходов.
+            if (node.role === 'exit') void syncExit(ctx, node.id);
+            else scheduleExitSync(ctx);
             // Не ждём ответа: кадры обрабатываются строго по очереди, и ответ агента прочитается только после этого хендлера.
             void fullSyncBans(ctx, node.id).catch((err) => log.warn({ err }, 'не удалось синхронизировать баны'));
             return;

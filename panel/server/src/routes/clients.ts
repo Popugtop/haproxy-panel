@@ -22,7 +22,7 @@ export function clientRoutes(app: FastifyInstance, ctx: Ctx): void {
    */
   app.get('/api/clients', auth, async (req) => {
     const { nodeId } = parse(z.object({ nodeId: z.string().uuid().optional() }), req.query);
-    const nodes = await db.select().from(schema.nodes).where(nodeId ? eq(schema.nodes.id, nodeId) : undefined).orderBy(schema.nodes.name);
+    const nodes = await db.select().from(schema.nodes).where(nodeId ? and(eq(schema.nodes.id, nodeId), eq(schema.nodes.role, 'bridge')) : eq(schema.nodes.role, 'bridge')).orderBy(schema.nodes.name);
     const bans = await db.select().from(schema.bans).where(gt(schema.bans.expiresAt, new Date()));
     const limits = await db.select().from(schema.ipLimits);
     const lives = new Map((await db.select().from(schema.nodeLive)).map((l) => [l.nodeId, l]));

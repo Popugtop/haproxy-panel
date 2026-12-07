@@ -25,9 +25,10 @@ const (
 	OpGetClients  = "get_clients"
 	OpUpdateAgent = "update_agent"
 	OpProbeExit   = "probe_exit"
+	OpSyncAllow   = "sync_allow"
 )
 
-var SupportedOps = []string{OpPing, OpGetConfig, OpApplyConfig, OpRunChecks, OpApplyBans, OpGetClients, OpUpdateAgent, OpProbeExit}
+var SupportedOps = []string{OpPing, OpGetConfig, OpApplyConfig, OpRunChecks, OpApplyBans, OpGetClients, OpUpdateAgent, OpProbeExit, OpSyncAllow}
 
 type HAProxyInfo struct {
 	Installed bool    `json:"installed"`

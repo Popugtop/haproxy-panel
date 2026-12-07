@@ -23,7 +23,7 @@ func fixture(t *testing.T, name string, v any) {
 func TestFixtures(t *testing.T) {
 	var h Hello
 	fixture(t, "hello.json", &h)
-	if h.Protocol != Version || h.HAProxy.Version == nil || *h.HAProxy.Version != "2.8.5" || len(h.Ops) != 7 || h.ConfigSha256 == nil {
+	if h.Protocol != Version || h.HAProxy.Version == nil || *h.HAProxy.Version != "2.8.5" || len(h.Ops) != len(SupportedOps) || h.ConfigSha256 == nil {
 		t.Fatalf("hello: %+v", h)
 	}
 

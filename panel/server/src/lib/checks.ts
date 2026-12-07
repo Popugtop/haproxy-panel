@@ -84,7 +84,7 @@ export function startPanelChecker(ctx: Ctx, log: { error: (o: unknown, m: string
     if (running) return;
     running = true;
     try {
-      const nodes = await ctx.db.select({ id: schema.nodes.id }).from(schema.nodes).where(eq(schema.nodes.isDemo, false));
+      const nodes = await ctx.db.select({ id: schema.nodes.id }).from(schema.nodes).where(and(eq(schema.nodes.isDemo, false), eq(schema.nodes.role, 'bridge')));
       for (let i = 0; i < nodes.length; i += 4) await Promise.all(nodes.slice(i, i + 4).map((n) => runPanelChecks(ctx.db, n.id, ctx.probe)));
     } catch (err) {
       log.error({ err }, 'сквозные проверки панели упали');

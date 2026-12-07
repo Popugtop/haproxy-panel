@@ -24,6 +24,7 @@ import (
 	"popug-bridges/agent/internal/bans"
 	"popug-bridges/agent/internal/checks"
 	"popug-bridges/agent/internal/config"
+	"popug-bridges/agent/internal/firewall"
 	"popug-bridges/agent/internal/haproxy"
 	"popug-bridges/agent/internal/ops"
 	"popug-bridges/agent/internal/proto"
@@ -58,6 +59,7 @@ func New(cfg config.Config, key, version string, log *slog.Logger) *Client {
 	d.Checks = checks.NewRunner()
 	d.Applier = apply.New(cfg.HAProxyConfig, cfg.HAProxyMap, cfg.BackupDir, apply.ExecRunner{}, hap.Healthy)
 	d.Bans = bans.New(bans.ExecRunner{})
+	d.Firewall = firewall.New()
 	d.Clients = func(ctx context.Context) (any, error) { return hap.Clients(ctx, 200) }
 	exe, _ := os.Executable()
 	upd := update.New(cfg.PanelURL, version, runtime.GOARCH, exe, cfg.StateDir, update.LoadPubKey(cfg.UpdateKeyFile), update.ExecRunner{})

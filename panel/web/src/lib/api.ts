@@ -224,8 +224,27 @@ export interface ExitDto {
   aliases: string[];
 }
 
+export interface ExitFwStatus {
+  at: number;
+  ok: boolean;
+  firewall: 'ufw' | 'none' | null;
+  added: number;
+  removed: number;
+  total: number;
+  note: string | null;
+  error: string | null;
+}
+
+export interface ExitAgent {
+  nodeId: string;
+  status: 'online' | 'offline' | 'pending' | 'revoked';
+  version: string | null;
+  firewall: ExitFwStatus | null;
+}
+
 export interface ExitRow extends ExitDto {
   routes: number;
+  agent: ExitAgent | null;
 }
 
 export interface FirewallHints {
