@@ -77,6 +77,8 @@ export const nodes = pgTable('nodes', {
   quotaCounts: text('quota_counts').notNull().default('tx'),
   /** Лимит скорости на клиентский IP по умолчанию, Мбит/с. null — без лимита. */
   defaultIpLimitMbit: integer('default_ip_limit_mbit'),
+  /** Адрес, по которому панель проверяет мост снаружи (например, netbird 100.x), если публичный IP недоступен с сервера панели. */
+  probeHost: text('probe_host'),
   createdAt: ts('created_at').notNull().defaultNow(),
 
   // агент

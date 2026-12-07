@@ -11,9 +11,10 @@ export interface NodeFormValues {
   billingDay: string;
   quotaCounts: 'tx' | 'txrx';
   defaultIpLimitMbit: string;
+  probeHost: string;
 }
 
-export const emptyForm: NodeFormValues = { name: '', ip: '', domain: '', hoster: '', quotaTb: '', billingDay: '1', quotaCounts: 'tx', defaultIpLimitMbit: '' };
+export const emptyForm: NodeFormValues = { name: '', ip: '', domain: '', hoster: '', quotaTb: '', billingDay: '1', quotaCounts: 'tx', defaultIpLimitMbit: '', probeHost: '' };
 
 export const formFromNode = (n: PublicNode): NodeFormValues => ({
   name: n.name,
@@ -24,6 +25,7 @@ export const formFromNode = (n: PublicNode): NodeFormValues => ({
   billingDay: String(n.billingDay),
   quotaCounts: n.quotaCounts,
   defaultIpLimitMbit: n.defaultIpLimitMbit === null ? '' : String(n.defaultIpLimitMbit),
+  probeHost: n.probeHost ?? '',
 });
 
 /** Тело запроса: пустые строки → null, числа → числа. */
@@ -38,6 +40,7 @@ export function formToBody(v: NodeFormValues) {
     billingDay: Number(v.billingDay) || 1,
     quotaCounts: v.quotaCounts,
     defaultIpLimitMbit: num(v.defaultIpLimitMbit),
+    probeHost: v.probeHost.trim() || null,
   };
 }
 
@@ -59,6 +62,9 @@ export function NodeFields({ value, onChange }: { value: NodeFormValues; onChang
       </Field>
       <Field label="Лимит скорости на IP, Мбит/с" help="По умолчанию для нод с HAProxy 2.7+. За одним IP бывает много людей (CGNAT у мобильных), лимит они делят.">
         <TextInput value={value.defaultIpLimitMbit} onUpdate={(v) => set('defaultIpLimitMbit', v)} placeholder="без лимита" />
+      </Field>
+      <Field label="Адрес для проверок панели" help="Если сервер панели не достаёт до публичного IP моста (блокировка), впишите адрес, до которого он достаёт, например netbird 100.67.… Панель проверит по нему порт 443 вместо публичного IP. Пусто — публичный IP.">
+        <TextInput value={value.probeHost} onUpdate={(v) => set('probeHost', v)} placeholder="как публичный IP" controlProps={{ className: 'mono' }} />
       </Field>
       <Field label="Квота трафика, ТБ" help="Десятичные терабайты, как у хостера.">
         <TextInput value={value.quotaTb} onUpdate={(v) => set('quotaTb', v)} placeholder="не задана" />

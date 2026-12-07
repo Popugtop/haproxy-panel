@@ -57,6 +57,13 @@
       "when": 1796457523582,
       "tag": "0007_pretty_nicolaos",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796656865183,
+      "tag": "0008_numerous_korg",
+      "breakpoints": true
     }
   ]
 }

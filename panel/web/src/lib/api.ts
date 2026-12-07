@@ -69,6 +69,7 @@ export interface PublicNode {
   billingDay: number;
   quotaCounts: 'tx' | 'txrx';
   defaultIpLimitMbit: number | null;
+  probeHost: string | null;
   extraConfig: string | null;
   defaultRouteId: string | null;
   importDone: boolean;

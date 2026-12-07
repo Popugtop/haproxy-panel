@@ -69,9 +69,10 @@ export function probeTls(host: string, port: number, sni: string, timeoutMs = 60
 /** Проверяет маршруты ноды снаружи и пишет результаты. onlyRouteIds — выборочно. */
 export async function runPanelChecks(db: DB, nodeId: string, probe: typeof probeTls = probeTls): Promise<number> {
   const [node] = await db.select().from(schema.nodes).where(eq(schema.nodes.id, nodeId));
-  if (!node?.ip) return 0;
+  const target = node?.probeHost || node?.ip;
+  if (!node || !target) return 0;
   const routes = (await loadRoutes(db, { nodeId })).filter((r) => r.enabled && r.healthCheck && r.snis.length > 0);
-  const out = await Promise.all(routes.map(async (r) => ({ r, res: await probe(node.ip!, 443, r.snis[0]!) })));
+  const out = await Promise.all(routes.map(async (r) => ({ r, res: await probe(target, 443, r.snis[0]!) })));
   if (out.length)
     await db.insert(schema.checkResults).values(out.map(({ r, res }) => ({ nodeId, routeId: r.id, exitId: null, source: 'panel', ts: new Date(), ok: res.ok, ms: res.ms, error: res.error })));
   return out.length;
@@ -125,7 +126,7 @@ export function judge(rows: { source: string; ok: boolean; ms: number | null; ts
   // Поэтому сама по себе она маршрут не краснит и алерт не поднимает, только жёлтый.
   const panel = rows.filter((r) => r.source === 'panel');
   if (panel.length > 0 && panel.every((r) => !r.ok)) {
-    return { tone: 'warn', avgMs, reason: 'панель не достучалась до моста (агент до выхода доходит): путь от панели до моста мог быть недоступен, клиентов это не обязательно касается' };
+    return { tone: 'warn', avgMs, reason: 'панель не достучалась до моста; агент до выхода доходит' };
   }
   const failed = rows.filter((r) => !r.ok).length;
   if (failed > 0) return { tone: 'warn', avgMs, reason: `часть проверок не прошла: ${failed} из ${rows.length}` };

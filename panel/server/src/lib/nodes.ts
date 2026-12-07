@@ -28,6 +28,7 @@ export function publicNode(n: NodeRow, registry: Registry) {
     billingDay: n.billingDay,
     quotaCounts: n.quotaCounts as 'tx' | 'txrx',
     defaultIpLimitMbit: n.defaultIpLimitMbit,
+    probeHost: n.probeHost,
     extraConfig: n.extraConfig,
     defaultRouteId: n.defaultRouteId,
     importDone: n.importDone,
@@ -170,6 +171,14 @@ export const NodeInput = z.object({
   billingDay: z.number().int().min(1).max(31).optional(),
   quotaCounts: z.enum(['tx', 'txrx']).optional(),
   defaultIpLimitMbit: opt(z.number().int().positive().max(100000)),
+  probeHost: opt(
+    z
+      .string()
+      .trim()
+      .max(45)
+      .refine((s) => s === '' || isIP(s) !== 0, 'Адрес проверки: IP-адрес, например netbird 100.67.…')
+      .transform((s) => (s === '' ? null : s)),
+  ),
   extraConfig: opt(z.string().max(20000)),
   defaultRouteId: opt(z.string().uuid()),
 });

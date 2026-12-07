@@ -429,6 +429,22 @@ describe('сквозная проверка панели: TLS-рукопожат
     const rows = await h.ctx.db.select().from(schema.checkResults).where(eq(schema.checkResults.nodeId, n.id));
     expect(rows[0]).toMatchObject({ source: 'panel', exitId: null, ok: true });
   });
+
+  it('с адресом проверки (netbird) панель ходит по нему, а не по публичному IP; адрес валидируется', async () => {
+    const n = await h.makeNode('Заблокированный', { ip: '198.51.100.9' });
+    await post('/api/routes', { name: 'Чехия2', slug: 'cz2', snis: ['cz2.popug.cloud'], exitIds: [exitNl], nodeIds: [n.id] });
+    expect((await h.admin.req('PATCH', `/api/nodes/${n.id}`, { probeHost: 'не адрес' })).status).toBe(400);
+    const ok = await h.admin.req('PATCH', `/api/nodes/${n.id}`, { probeHost: '100.67.237.69' });
+    expect(ok.status).toBe(200);
+    expect(ok.json.node.probeHost).toBe('100.67.237.69');
+    const seen: string[] = [];
+    await runPanelChecks(h.ctx.db, n.id, async (host) => (seen.push(host), { ok: true, ms: 5, error: null }));
+    expect(seen).toEqual(['100.67.237.69']);
+    await h.admin.req('PATCH', `/api/nodes/${n.id}`, { probeHost: '' });
+    seen.length = 0;
+    await runPanelChecks(h.ctx.db, n.id, async (host) => (seen.push(host), { ok: true, ms: 5, error: null }));
+    expect(seen).toEqual(['198.51.100.9']); // пусто — снова публичный IP
+  });
 });
 
 describe('снятие моста с маршрута и удаление: ноды, где нужно применить конфиг', () => {
