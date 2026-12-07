@@ -24,9 +24,10 @@ const (
 	OpApplyBans   = "apply_bans"
 	OpGetClients  = "get_clients"
 	OpUpdateAgent = "update_agent"
+	OpProbeExit   = "probe_exit"
 )
 
-var SupportedOps = []string{OpPing, OpGetConfig, OpApplyConfig, OpRunChecks, OpApplyBans, OpGetClients, OpUpdateAgent}
+var SupportedOps = []string{OpPing, OpGetConfig, OpApplyConfig, OpRunChecks, OpApplyBans, OpGetClients, OpUpdateAgent, OpProbeExit}
 
 type HAProxyInfo struct {
 	Installed bool    `json:"installed"`
@@ -254,6 +255,14 @@ type Welcome struct {
 	ServerTime         int64  `json:"serverTime"`
 	NodeID             string `json:"nodeId"`
 	MetricsIntervalSec int    `json:"metricsIntervalSec"`
+}
+
+// ProbeArgs — аргументы probe_exit: разовая проверка адреса с SNI с этой ноды.
+type ProbeArgs struct {
+	Host  string `json:"host"`
+	Port  int    `json:"port"`
+	SNI   string `json:"sni"`
+	Proxy bool   `json:"proxy"`
 }
 
 type Cmd struct {

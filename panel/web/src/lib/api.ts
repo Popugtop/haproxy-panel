@@ -583,3 +583,11 @@ export interface PendingNode {
   bulk: boolean;
   manualReason: string | null;
 }
+
+export interface ProbeResult {
+  nodeId: string;
+  nodeName: string;
+  state: 'ok' | 'fail' | 'skip';
+  ms: number | null;
+  error: string | null;
+}

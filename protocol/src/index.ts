@@ -24,7 +24,7 @@ export const CloseCode = {
 } as const;
 
 /** Фиксированный набор операций, которые панель может попросить агента выполнить. */
-export const OPS = ['ping', 'get_config', 'apply_config', 'run_checks', 'apply_bans', 'get_clients', 'update_agent'] as const;
+export const OPS = ['ping', 'get_config', 'apply_config', 'run_checks', 'apply_bans', 'get_clients', 'update_agent', 'probe_exit'] as const;
 export type Op = (typeof OPS)[number];
 
 const int = z.number().int();
@@ -246,6 +246,18 @@ export const ChecksConfigSchema = z.object({
 export type ChecksConfig = z.infer<typeof ChecksConfigSchema>;
 
 
+/**
+ * Разовая проверка «может ли эта нода дойти до адреса с таким SNI»: TCP + TLS-рукопожатие, как проверка выхода.
+ * Нужна, чтобы до добавления сервера в балансировщик понять, с каких нод он доступен.
+ */
+export const ProbeArgsSchema = z.object({
+  host: z.string().min(1).max(255).regex(/^[A-Za-z0-9._:-]+$/),
+  port: z.number().int().min(1).max(65535),
+  sni: z.string().min(1).max(253).regex(/^[A-Za-z0-9._-]+$/),
+  proxy: z.boolean().default(false),
+});
+export type ProbeArgs = z.infer<typeof ProbeArgsSchema>;
+
 export const CmdSchema = z.discriminatedUnion('op', [
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('ping') }),
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('get_config') }),
@@ -254,6 +266,7 @@ export const CmdSchema = z.discriminatedUnion('op', [
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('apply_bans'), args: BansArgsSchema }),
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('get_clients') }),
   z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('update_agent'), args: UpdateArgsSchema }),
+  z.object({ t: z.literal('cmd'), id: z.string().max(64), op: z.literal('probe_exit'), args: ProbeArgsSchema }),
 ]);
 export type Cmd = z.infer<typeof CmdSchema>;
 export const PanelMessageSchema = z.union([WelcomeSchema, CmdSchema, ChecksConfigSchema]);
@@ -285,6 +298,10 @@ export const ApplyResultSchema = z.object({
   durationMs: z.number().nonnegative(),
 });
 export type ApplyResult = z.infer<typeof ApplyResultSchema>;
+
+/** Данные ответа на probe_exit. */
+export const ProbeDataSchema = z.object({ ok: z.boolean(), ms: nonneg.nullable(), error: z.string().max(300).nullable() });
+export type ProbeData = z.infer<typeof ProbeDataSchema>;
 
 /** Данные ответа на run_checks. */
 export const RunChecksDataSchema = z.object({ results: z.array(CheckResultSchema).max(1000) });

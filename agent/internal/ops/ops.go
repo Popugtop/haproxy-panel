@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 
 	"popug-bridges/agent/internal/apply"
 	"popug-bridges/agent/internal/bans"
@@ -41,6 +42,7 @@ func New(haproxyConfig string) *Dispatcher {
 		proto.OpApplyBans:   d.applyBans,
 		proto.OpGetClients:  d.getClients,
 		proto.OpUpdateAgent: d.updateAgent,
+		proto.OpProbeExit:   d.probeExit,
 	}
 	return d
 }
@@ -129,4 +131,27 @@ func (d *Dispatcher) updateAgent(ctx context.Context, cmd proto.Cmd) (any, error
 		return nil, fmt.Errorf("некорректные аргументы update_agent: %w", err)
 	}
 	return d.Updater.Update(ctx, args)
+}
+
+var (
+	probeHostRe = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,255}$`)
+	probeSNIRe  = regexp.MustCompile(`^[A-Za-z0-9._-]{1,253}$`)
+)
+
+// probeExit — разовая проверка «доходит ли эта нода до host:port с таким SNI»: TCP и TLS-рукопожатие, как у проверок выходов.
+// Аргументы жёстко валидируются; ничего, кроме исходящего TCP-соединения, операция не делает.
+func (d *Dispatcher) probeExit(ctx context.Context, cmd proto.Cmd) (any, error) {
+	var a proto.ProbeArgs
+	if err := json.Unmarshal(cmd.Args, &a); err != nil {
+		return nil, fmt.Errorf("некорректные аргументы probe_exit: %w", err)
+	}
+	if !probeHostRe.MatchString(a.Host) || !probeSNIRe.MatchString(a.SNI) || a.Port < 1 || a.Port > 65535 {
+		return nil, errors.New("probe_exit: недопустимый адрес, порт или SNI")
+	}
+	probe := checks.Probe
+	if d.Checks != nil && d.Checks.Probe != nil {
+		probe = d.Checks.Probe
+	}
+	r := probe(ctx, proto.CheckTarget{Host: a.Host, Port: a.Port, SNI: a.SNI, Proxy: a.Proxy})
+	return map[string]any{"ok": r.OK, "ms": r.Ms, "error": r.Error}, nil
 }

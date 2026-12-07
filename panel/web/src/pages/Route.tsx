@@ -8,6 +8,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ApplyDialog } from '../components/ApplyDialog';
 import { ApplyTargetRows } from '../components/ApplyTargets';
 import { FirewallDialog } from '../components/FirewallDialog';
+import { ProbeDialog } from '../components/ProbeDialog';
 import { RouteDialog } from '../components/RouteDialog';
 import { EmptyHint, Hint, Notice, StatusDot } from '../components/ui';
 import { api, ApiError, type ApplyTarget, type CheckRow, type RouteDto, type RouteNodeStatus } from '../lib/api';
@@ -19,6 +20,7 @@ export function RoutePage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [deleted, setDeleted] = useState(false);
+  const [probing, setProbing] = useState(false);
   const [fwExit, setFwExit] = useState<{ id: string; name: string; host: string } | null>(null);
   const q = useQuery({ queryKey: ['route', id], queryFn: () => api.get<{ route: RouteDto; history: CheckRow[] }>(`/api/routes/${id}`), refetchInterval: 8_000, enabled: !deleted });
   const [editing, setEditing] = useState(false);
@@ -94,6 +96,7 @@ export function RoutePage() {
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <Button onClick={() => run.mutate()} loading={run.isPending}><Icon data={ArrowRotateRight} size={16} />Проверить сейчас</Button>
+          <Button onClick={() => setProbing(true)}>Проверить с нод…</Button>
           <Button onClick={() => setEditing(true)}>Изменить</Button>
           <Button view="outlined-danger" onClick={() => setDeleting(true)}>Удалить</Button>
         </div>
@@ -112,6 +115,7 @@ export function RoutePage() {
           {history.length === 0 && <EmptyHint title="Проверок ещё не было.">{r.healthCheck ? 'Результаты появятся через полминуты после применения конфига на ноду.' : 'У маршрута отключена проверка здоровья.'}</EmptyHint>}</div>
       </div>
 
+      <ProbeDialog open={probing} onClose={() => setProbing(false)} sni={r.snis[0] ?? ''} proxy={r.proxyProtocol} />
       <FirewallDialog exit={fwExit} onClose={() => setFwExit(null)} />
       <RouteDialog open={editing} onClose={() => { setEditing(false); q.refetch(); }} route={r} />
       {applyFor && <ApplyDialog nodeId={applyFor.nodeId} nodeName={applyFor.nodeName} onClose={() => { setApplyFor(null); q.refetch(); }} />}

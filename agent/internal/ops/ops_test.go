@@ -6,9 +6,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"popug-bridges/agent/internal/apply"
+	"popug-bridges/agent/internal/checks"
 	"strings"
 	"testing"
 
@@ -105,5 +107,34 @@ func TestPing(t *testing.T) {
 	r := New("/x").Handle(context.Background(), proto.Cmd{T: "cmd", ID: "3", Op: proto.OpPing})
 	if !r.OK || r.ID != "3" {
 		t.Fatalf("%+v", r)
+	}
+}
+
+func TestProbeExit(t *testing.T) {
+	var got proto.CheckTarget
+	d := New("/nonexistent")
+	d.Checks = &checks.Runner{Probe: func(_ context.Context, t proto.CheckTarget) proto.CheckResult {
+		got = t
+		ms := 12.5
+		return proto.CheckResult{OK: true, Ms: &ms}
+	}}
+	call := func(args string) proto.Result {
+		return d.Handle(context.Background(), proto.Cmd{ID: "p1", Op: proto.OpProbeExit, Args: json.RawMessage(args)})
+	}
+	r := call(`{"host":"203.0.113.21","port":7444,"sni":"de.popug.cloud","proxy":true}`)
+	if !r.OK || got.Host != "203.0.113.21" || got.Port != 7444 || got.SNI != "de.popug.cloud" || !got.Proxy {
+		t.Fatalf("%+v %+v", r, got)
+	}
+	for _, bad := range []string{
+		`{"host":"a b","port":443,"sni":"x.example.com"}`,
+		`{"host":"1.1.1.1;rm -rf /","port":443,"sni":"x.example.com"}`,
+		`{"host":"1.1.1.1","port":0,"sni":"x.example.com"}`,
+		`{"host":"1.1.1.1","port":70000,"sni":"x.example.com"}`,
+		`{"host":"1.1.1.1","port":443,"sni":"x y"}`,
+		`not json`,
+	} {
+		if r := call(bad); r.OK {
+			t.Fatalf("плохие аргументы приняты: %s", bad)
+		}
 	}
 }
