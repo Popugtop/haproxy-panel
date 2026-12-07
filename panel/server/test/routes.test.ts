@@ -275,7 +275,8 @@ describe('проверки и статусы', () => {
     expect(judge([]).tone).toBe('unknown');
     expect(judge([r('agent', true), r('panel', true)]).tone).toBe('ok');
     expect(judge([r('agent', false), r('agent', false), r('panel', true)]).tone).toBe('bad'); // мост не доходит до выхода
-    expect(judge([r('agent', true), r('panel', false)]).tone).toBe('bad'); // снаружи недоступен
+    expect(judge([r('agent', true), r('panel', false), r('panel', false), r('panel', false)]).tone).toBe('bad'); // снаружи недоступен: три провала подряд
+    expect(judge([r('agent', true), r('panel', false), r('panel', false)]).tone).toBe('warn'); // один-два провала панели — моргание пути, не авария
     expect(judge([r('agent', true), r('agent', false), r('panel', true)]).tone).toBe('warn'); // частичные ошибки
     expect(judge([r('agent', true, 2500), r('panel', true, 1800)]).tone).toBe('warn'); // медленно
     expect(worst(['ok', 'warn', 'unknown'])).toBe('warn');

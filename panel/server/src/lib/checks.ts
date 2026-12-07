@@ -9,7 +9,10 @@ export const AGENT_CHECK_INTERVAL_SEC = 30;
 export const PANEL_CHECK_INTERVAL_MS = 90_000;
 /** Рукопожатие медленнее — маршрут жёлтый. */
 export const SLOW_MS = 1000;
-const WINDOW_MS = 3 * 60_000;
+// Окно на три проверки панели (раз в 1,5 мин) плюс запас: одна-две неудачи подряд — ещё не авария.
+const WINDOW_MS = 5 * 60_000;
+/** Сколько проверок панели подряд должно провалиться, чтобы маршрут стал красным (меньше — жёлтый). */
+const PANEL_RED_MIN = 3;
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
 
@@ -109,8 +112,9 @@ export interface PairStatus {
 }
 
 /**
- * Статус пары «маршрут × нода» по результатам за последние 3 минуты.
- * Красный: все проверки одного из источников (агент или панель) провалены — мост не доходит до выхода или недоступен снаружи.
+ * Статус пары «маршрут × нода» по результатам за последние 5 минут.
+ * Красный: все проверки агента провалены (мост не доходит до выхода) либо три и более проверок панели подряд (мост недоступен снаружи).
+ * Одна-две неудачи панели — жёлтый: путь от панели до моста может моргать, а клиенты при этом ходят нормально.
  * Жёлтый: часть проверок провалена или рукопожатие медленнее SLOW_MS. Зелёный: проверки идут и всё хорошо. Нет данных — unknown.
  */
 export function judge(rows: { source: string; ok: boolean; ms: number | null; ts: Date }[]): { tone: Tone; avgMs: number | null; reason: string } {
@@ -119,7 +123,8 @@ export function judge(rows: { source: string; ok: boolean; ms: number | null; ts
   const avgMs = okMs.length ? okMs.reduce((a, b) => a + b, 0) / okMs.length : null;
   for (const src of ['agent', 'panel']) {
     const s = rows.filter((r) => r.source === src);
-    if (s.length > 0 && s.every((r) => !r.ok)) {
+    const need = src === 'panel' ? PANEL_RED_MIN : 1;
+    if (s.length >= need && s.every((r) => !r.ok)) {
       return { tone: 'bad', avgMs, reason: src === 'agent' ? 'мост не доходит до выхода (проверка агента)' : 'мост недоступен снаружи или не пропускает SNI маршрута (проверка панели)' };
     }
   }
