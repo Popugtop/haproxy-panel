@@ -573,3 +573,13 @@ export interface TrafficStats {
   series: { key: string; name: string; total: number; daily: number[] }[];
   others: number;
 }
+
+export interface PendingNode {
+  nodeId: string;
+  nodeName: string;
+  online: boolean;
+  pendingApply: boolean;
+  /** Можно применять массово: панель уже применяла конфиг, и на ноде нет правок мимо неё. */
+  bulk: boolean;
+  manualReason: string | null;
+}

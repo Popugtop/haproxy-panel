@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { judge, probeTls, runPanelChecks, worst } from '../src/lib/checks.js';
-import { FakeAgent, makeHarness, until, type Harness } from './harness.js';
+import { FakeAgent, makeHarness, Session, until, type Harness } from './harness.js';
 
 let h: Harness;
 let a: { id: string; key: string };
@@ -473,5 +473,18 @@ describe('снятие моста с маршрута и удаление: но�
     const del = await h.admin.req('DELETE', `/api/routes/${created.json.route.id}`);
     expect(del.status).toBe(200);
     expect(del.json.nodes).toEqual([expect.objectContaining({ nodeId: z.id, nodeName: 'Зет' })]);
+  });
+});
+
+describe('нода без применённого конфига панели: массово не применяется', () => {
+  it('GET /api/config/pending: нода с маршрутом, но без применений, помечена bulk=false; без входа закрыто', async () => {
+    const n = await h.makeNode('Ручная2');
+    await post('/api/routes', { name: 'Пенд', slug: 'pend1', snis: ['pend1.popug.cloud'], exitIds: [exitDe], nodeIds: [n.id] });
+    const r = await h.admin.req('GET', '/api/config/pending');
+    expect(r.status).toBe(200);
+    const mine = r.json.nodes.find((x: any) => x.nodeId === n.id);
+    expect(mine).toMatchObject({ pendingApply: true, bulk: false });
+    expect(mine.manualReason).toMatch(/импортирован/);
+    expect((await new Session(h.base).req('GET', '/api/config/pending')).status).toBe(401);
   });
 });

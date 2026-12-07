@@ -1,12 +1,12 @@
 import { Dialog, Loader, Tab, TabList, TabProvider, Text } from '@gravity-ui/uikit';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { api, type ExitRow, type FirewallHints } from '../lib/api';
+import { api, type FirewallHints } from '../lib/api';
 import { CommandBox } from './AddNode';
 import { Notice } from './ui';
 
 /** Готовые команды для фаервола выхода: открыть его порт для мостов, у которых есть маршрут на этот выход. */
-export function FirewallDialog({ exit, onClose }: { exit: ExitRow | null; onClose: () => void }) {
+export function FirewallDialog({ exit, onClose }: { exit: { id: string; name: string; host: string } | null; onClose: () => void }) {
   const [kind, setKind] = useState<'ufw' | 'iptables'>('ufw');
   const q = useQuery({
     queryKey: ['exit-firewall', exit?.id],

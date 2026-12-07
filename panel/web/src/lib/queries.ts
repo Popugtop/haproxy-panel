@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { api, type TrafficGroup, type TrafficStats, type TrafficSummary, type AlertDto, type AlertRuleDto, type BanRow, type ClientsReply, type ConfigState, type ExitRow, type FleetSeries, type LimitRow, type NodeSummary, type RemnaSettingsDto, type RouteDto, type SystemInfo, type TelegramSettingsDto, type TorrentEvent, type TorrentStatus } from './api';
+import { api, type PendingNode, type TrafficGroup, type TrafficStats, type TrafficSummary, type AlertDto, type AlertRuleDto, type BanRow, type ClientsReply, type ConfigState, type ExitRow, type FleetSeries, type LimitRow, type NodeSummary, type RemnaSettingsDto, type RouteDto, type SystemInfo, type TelegramSettingsDto, type TorrentEvent, type TorrentStatus } from './api';
 
 export function useNodes() {
   return useQuery({ queryKey: ['nodes'], queryFn: () => api.get<{ nodes: NodeSummary[] }>('/api/nodes'), refetchInterval: 5_000 });
@@ -48,3 +48,5 @@ export const useTrafficStats = (p: { from: string; to: string; by: TrafficGroup;
     placeholderData: (prev) => prev,
     enabled,
   });
+
+export const usePendingConfig = () => useQuery({ queryKey: ['config-pending'], queryFn: () => api.get<{ nodes: PendingNode[] }>('/api/config/pending'), refetchInterval: 10_000 });

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApplyDialog } from '../components/ApplyDialog';
 import { ApplyTargetRows } from '../components/ApplyTargets';
+import { FirewallDialog } from '../components/FirewallDialog';
 import { RouteDialog } from '../components/RouteDialog';
 import { EmptyHint, Hint, Notice, StatusDot } from '../components/ui';
 import { api, ApiError, type ApplyTarget, type CheckRow, type RouteDto, type RouteNodeStatus } from '../lib/api';
@@ -18,6 +19,7 @@ export function RoutePage() {
   const nav = useNavigate();
   const qc = useQueryClient();
   const [deleted, setDeleted] = useState(false);
+  const [fwExit, setFwExit] = useState<{ id: string; name: string; host: string } | null>(null);
   const q = useQuery({ queryKey: ['route', id], queryFn: () => api.get<{ route: RouteDto; history: CheckRow[] }>(`/api/routes/${id}`), refetchInterval: 8_000, enabled: !deleted });
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -99,7 +101,7 @@ export function RoutePage() {
 
       <div className="stack">
         <Text variant="subheader-3">Выходы</Text>
-        <Text>{r.exits.map((e) => <span key={e.id} style={{ marginRight: 18 }}>{flag(e.country) && <span className="flag">{flag(e.country)}</span>}{e.name} <span className="mono secondary">{e.host}:{e.port}</span></span>)}{r.proxyProtocol && <Label size="s">PROXY v2</Label>}{!r.healthCheck && <Label size="s" theme="warning">без check</Label>}{r.limitMbit && <Label size="s" theme="info">≤ {r.limitMbit} Мбит/с</Label>}{r.ipLimitMbit && <Label size="s" theme="info">{r.ipLimitMbit} Мбит/с на IP</Label>}</Text>
+        <Text>{r.exits.map((e) => <span key={e.id} style={{ marginRight: 18 }}>{flag(e.country) && <span className="flag">{flag(e.country)}</span>}{e.name} <span className="mono secondary">{e.host}:{e.port}</span> <Button size="xs" view="outlined" onClick={() => setFwExit(e)}>Фаервол</Button></span>)}{r.proxyProtocol && <Label size="s">PROXY v2</Label>}{!r.healthCheck && <Label size="s" theme="warning">без check</Label>}{r.limitMbit && <Label size="s" theme="info">≤ {r.limitMbit} Мбит/с</Label>}{r.ipLimitMbit && <Label size="s" theme="info">{r.ipLimitMbit} Мбит/с на IP</Label>}</Text>
 
         <Text variant="subheader-3" className="section-title">Ноды</Text>
         <div className="tbl"><Table columns={nodeCols} data={r.nodes} getRowId={(n) => n.nodeId} verticalAlign="middle" width="max" />
@@ -110,6 +112,7 @@ export function RoutePage() {
           {history.length === 0 && <EmptyHint title="Проверок ещё не было.">{r.healthCheck ? 'Результаты появятся через полминуты после применения конфига на ноду.' : 'У маршрута отключена проверка здоровья.'}</EmptyHint>}</div>
       </div>
 
+      <FirewallDialog exit={fwExit} onClose={() => setFwExit(null)} />
       <RouteDialog open={editing} onClose={() => { setEditing(false); q.refetch(); }} route={r} />
       {applyFor && <ApplyDialog nodeId={applyFor.nodeId} nodeName={applyFor.nodeName} onClose={() => { setApplyFor(null); q.refetch(); }} />}
       {after && !applyAfter && (

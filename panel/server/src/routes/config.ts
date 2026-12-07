@@ -21,6 +21,23 @@ export function configRoutes(app: FastifyInstance, ctx: Ctx): void {
     return n;
   };
 
+  /**
+   * Ноды, на которых конфиг панели расходится с применённым: для кнопки «применить везде».
+   * Массово применяются только ноды, где панель уже применяла конфиг и на ноде нет правок мимо неё: иначе конфиг,
+   * который никто не видел (ручной или изменённый вручную), был бы заменён без просмотра диффа. Остальные — только по одной.
+   */
+  app.get('/api/config/pending', auth, async () => {
+    const nodes = await db.select().from(schema.nodes).orderBy(schema.nodes.name);
+    const out = await Promise.all(
+      nodes.map(async (n) => {
+        const st = await configState(db, n);
+        const manual = !st.applied ? 'ручной конфиг ещё не импортирован' : st.drift ? 'конфиг на ноде менялся вручную' : null;
+        return { nodeId: n.id, nodeName: n.name, online: ctx.registry.isOnline(n.id), pendingApply: !st.inSync, bulk: manual === null, manualReason: manual };
+      }),
+    );
+    return { nodes: out.filter((n) => n.pendingApply) };
+  });
+
   const brief = (v: { id: string; number: number; status: string; source: string; createdAt: Date; createdBy: string; finishedAt: Date | null; durationMs: number | null; output: string | null; sha256: string }) => ({
     id: v.id, number: v.number, status: v.status, source: v.source, createdAt: v.createdAt, createdBy: v.createdBy, finishedAt: v.finishedAt, durationMs: v.durationMs, output: v.output, sha256: v.sha256,
   });

@@ -4,6 +4,7 @@ import { Table, type TableColumnConfig } from '@gravity-ui/uikit/legacy';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AddNodeDialog } from '../components/AddNode';
+import { ApplyAllButton } from '../components/ApplyAll';
 import { Sparkline } from '../components/Chart';
 import { EmptyHint, Hint, Notice, QuotaBar, RouterLink, StatusDot } from '../components/ui';
 import type { NodeSummary } from '../lib/api';
@@ -89,7 +90,7 @@ export function OverviewPage() {
     <div className="page">
       <div className="page-head">
         <Text variant="header-2" as="h1">Обзор</Text>
-        {!empty && <Button view="action" onClick={() => setAdding(true)}><Icon data={Plus} size={16} />Добавить ноду</Button>}
+        {!empty && <span style={{ display: 'inline-flex', gap: 8 }}><ApplyAllButton /><Button view="action" onClick={() => setAdding(true)}><Icon data={Plus} size={16} />Добавить ноду</Button></span>}
       </div>
 
       {q.isError && <Notice theme="danger">Не удалось загрузить ноды: {(q.error as Error).message}</Notice>}

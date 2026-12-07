@@ -6,6 +6,7 @@ import { api, ApiError, type ApplyTarget, type ExitDto, type RouteDto, type Rout
 import { useExits, useNodes, useRoutes, useSystem } from '../lib/queries';
 import { useOnOpen } from '../lib/useOnOpen';
 import { ApplyDialog } from './ApplyDialog';
+import { ApplyAllDialog } from './ApplyAll';
 import { ApplyTargetRows } from './ApplyTargets';
 import { ExitDialog } from './ExitDialog';
 import { Field, Notice } from './ui';
@@ -42,6 +43,7 @@ export function RouteDialog({ open, onClose, route, presetNodeIds }: Props) {
   const [touched, setTouched] = useState({ name: false, slug: false, snis: false });
   const [newExit, setNewExit] = useState(false);
   const [saved, setSaved] = useState<{ route: RouteDto; targets: ApplyTarget[] } | null>(null);
+  const [applyAll, setApplyAll] = useState(false);
   const [applyNode, setApplyNode] = useState<{ id: string; name: string } | null>(null);
 
   useOnOpen(open, () => {
@@ -110,11 +112,13 @@ export function RouteDialog({ open, onClose, route, presetNodeIds }: Props) {
   const close = () => {
     // Сбрасываем все шаги сами: родитель может держать это окно смонтированным, и без сброса шаг «сохранён» остался бы на экране.
     setApplyNode(null);
+    setApplyAll(false);
     setSaved(null);
     setNewExit(false);
     onClose();
   };
 
+  if (applyAll && saved && open) return <ApplyAllDialog nodes={saved.targets.filter((t) => t.pendingApply).map((t) => ({ nodeId: t.nodeId, nodeName: t.nodeName, online: t.online, pendingApply: true, bulk: true, manualReason: null }))} onClose={() => setApplyAll(false)} />;
   if (applyNode && open) return <ApplyDialog nodeId={applyNode.id} nodeName={applyNode.name} onClose={() => setApplyNode(null)} />;
 
   // Шаг 2: маршрут сохранён — применить на каждую ноду отдельно.
@@ -130,7 +134,7 @@ export function RouteDialog({ open, onClose, route, presetNodeIds }: Props) {
             <ApplyTargetRows targets={saved.targets} onApply={(n) => setApplyNode({ id: n.nodeId, name: n.nodeName })} />
           </div>
         </Dialog.Body>
-        <Dialog.Footer onClickButtonApply={close} textButtonApply="Готово" />
+        <Dialog.Footer onClickButtonCancel={close} textButtonCancel="Готово" onClickButtonApply={() => setApplyAll(true)} textButtonApply={`Применить на все (${saved.targets.filter((t) => t.pendingApply && t.online).length})`} propsButtonApply={{ disabled: saved.targets.filter((t) => t.pendingApply && t.online).length < 2 }} />
       </Dialog>
     );
   }

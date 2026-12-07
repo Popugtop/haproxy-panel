@@ -2,6 +2,7 @@ import { Plus } from '@gravity-ui/icons';
 import { Button, Icon, Text } from '@gravity-ui/uikit';
 import { useState } from 'react';
 import { EmptyHint, Notice } from '../components/ui';
+import { ApplyAllButton } from '../components/ApplyAll';
 import { RouteDialog } from '../components/RouteDialog';
 import { RoutesTable } from '../components/RoutesTable';
 import { useNodes, useRoutes } from '../lib/queries';
@@ -17,7 +18,7 @@ export function RoutesPage() {
     <div className="page">
       <div className="page-head">
         <Text variant="header-2" as="h1">Маршруты</Text>
-        {!empty && <Button view="action" onClick={() => setAdding(true)}><Icon data={Plus} size={16} />Добавить маршрут</Button>}
+        {!empty && <span style={{ display: 'inline-flex', gap: 8 }}><ApplyAllButton /><Button view="action" onClick={() => setAdding(true)}><Icon data={Plus} size={16} />Добавить маршрут</Button></span>}
       </div>
       {q.isError && <Notice theme="danger">Не удалось загрузить маршруты: {(q.error as Error).message}</Notice>}
       <RoutesTable

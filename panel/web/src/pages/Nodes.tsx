@@ -4,6 +4,7 @@ import { Table, type TableColumnConfig } from '@gravity-ui/uikit/legacy';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AddNodeDialog } from '../components/AddNode';
+import { ApplyAllButton } from '../components/ApplyAll';
 import { AgentUpdateButton, useAgentRelease } from '../components/AgentUpdate';
 import { EmptyHint, Hint, Notice, RouterLink, StatusDot } from '../components/ui';
 import { api, type NodeSummary } from '../lib/api';
@@ -66,7 +67,7 @@ export function NodesPage() {
         <Text variant="header-2" as="h1">Ноды</Text>
         <span style={{ display: 'inline-flex', gap: 8 }}>
           {stale.length > 0 && <Button view="outlined" loading={!!bulk && bulk.done < bulk.total} onClick={() => void updateAll()}>Обновить агентов ({stale.length})</Button>}
-          {!empty && <Button view="action" onClick={() => setAdding(true)}><Icon data={Plus} size={16} />Добавить ноду</Button>}
+          {!empty && <span style={{ display: 'inline-flex', gap: 8 }}><ApplyAllButton /><Button view="action" onClick={() => setAdding(true)}><Icon data={Plus} size={16} />Добавить ноду</Button></span>}
         </span>
       </div>
       {bulk && bulk.done === bulk.total && bulk.errors.length === 0 && <Notice theme="success">Обновление отправлено на {bulk.total} нод. Агенты перезапускаются и вернутся на связь за пару секунд.</Notice>}
