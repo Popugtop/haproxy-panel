@@ -63,7 +63,7 @@ export function RoutePage() {
     { id: 'tone', name: 'Состояние', template: (n) => <StatusDot tone={routeTone(r.enabled ? n.tone : 'unknown')}>{r.enabled ? ROUTE_LABEL[n.tone] : 'Выключен'}</StatusDot> },
     { id: 'reason', name: 'Почему', template: (n) => <span className="secondary">{r.enabled ? n.reason : 'маршрут выключен'}</span> },
     { id: 'last', name: 'Последняя проверка', template: (n) => (n.lastAt ? ago(n.lastAt) : '—') },
-    { id: 'ms', align: 'end', width: 130, name: () => <Hint label="Рукопожатие" tip="Среднее время TCP-соединения и TLS-рукопожатия за последние 3 минуты, мс" />, template: (n) => (n.avgMs !== null ? `${Math.round(n.avgMs)} мс` : '—') },
+    { id: 'ms', align: 'end', width: 130, name: () => <Hint label="Рукопожатие" tip="Среднее время TCP-соединения и TLS-рукопожатия за последние 5 минут, мс" />, template: (n) => (n.avgMs !== null ? `${Math.round(n.avgMs)} мс` : '—') },
     { id: 'cfg', name: 'Конфиг', template: (n) => (n.pendingApply ? <Label theme="warning" size="s">ожидает применения</Label> : <span className="secondary">актуален</span>) },
     { id: 'act', align: 'end', width: 190, name: '', template: (n) => <Button size="s" view={n.pendingApply ? 'action' : 'outlined'} disabled={!n.online} onClick={() => setApplyFor(n)}>{n.online ? 'Дифф и применение…' : 'Не на связи'}</Button> },
   ];

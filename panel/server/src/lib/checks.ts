@@ -118,7 +118,7 @@ export interface PairStatus {
  * Жёлтый: часть проверок провалена или рукопожатие медленнее SLOW_MS. Зелёный: проверки идут и всё хорошо. Нет данных — unknown.
  */
 export function judge(rows: { source: string; ok: boolean; ms: number | null; ts: Date }[]): { tone: Tone; avgMs: number | null; reason: string } {
-  if (rows.length === 0) return { tone: 'unknown', avgMs: null, reason: 'нет результатов проверок за последние 3 минуты' };
+  if (rows.length === 0) return { tone: 'unknown', avgMs: null, reason: 'нет результатов проверок за последние 5 минут' };
   const okMs = rows.filter((r) => r.ok && r.ms !== null).map((r) => r.ms as number);
   const avgMs = okMs.length ? okMs.reduce((a, b) => a + b, 0) / okMs.length : null;
   for (const src of ['agent', 'panel']) {
