@@ -11,8 +11,6 @@ export const PANEL_CHECK_INTERVAL_MS = 90_000;
 export const SLOW_MS = 1000;
 // Окно на три проверки панели (раз в 1,5 мин) плюс запас: одна-две неудачи подряд — ещё не авария.
 const WINDOW_MS = 5 * 60_000;
-/** Сколько проверок панели подряд должно провалиться, чтобы маршрут стал красным (меньше — жёлтый). */
-const PANEL_RED_MIN = 3;
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
 
@@ -113,20 +111,21 @@ export interface PairStatus {
 
 /**
  * Статус пары «маршрут × нода» по результатам за последние 5 минут.
- * Красный: все проверки агента провалены (мост не доходит до выхода) либо три и более проверок панели подряд (мост недоступен снаружи).
- * Одна-две неудачи панели — жёлтый: путь от панели до моста может моргать, а клиенты при этом ходят нормально.
- * Жёлтый: часть проверок провалена или рукопожатие медленнее SLOW_MS. Зелёный: проверки идут и всё хорошо. Нет данных — unknown.
+ * Красный: все проверки агента провалены — мост не доходит до выхода.
+ * Жёлтый: часть проверок провалена, в том числе все проверки панели (она одна точка наблюдения), либо рукопожатие медленнее SLOW_MS.
+ * Зелёный: проверки идут и всё хорошо. Нет данных — unknown.
  */
 export function judge(rows: { source: string; ok: boolean; ms: number | null; ts: Date }[]): { tone: Tone; avgMs: number | null; reason: string } {
   if (rows.length === 0) return { tone: 'unknown', avgMs: null, reason: 'нет результатов проверок за последние 5 минут' };
   const okMs = rows.filter((r) => r.ok && r.ms !== null).map((r) => r.ms as number);
   const avgMs = okMs.length ? okMs.reduce((a, b) => a + b, 0) / okMs.length : null;
-  for (const src of ['agent', 'panel']) {
-    const s = rows.filter((r) => r.source === src);
-    const need = src === 'panel' ? PANEL_RED_MIN : 1;
-    if (s.length >= need && s.every((r) => !r.ok)) {
-      return { tone: 'bad', avgMs, reason: src === 'agent' ? 'мост не доходит до выхода (проверка агента)' : 'мост недоступен снаружи или не пропускает SNI маршрута (проверка панели)' };
-    }
+  const agent = rows.filter((r) => r.source === 'agent');
+  if (agent.length > 0 && agent.every((r) => !r.ok)) return { tone: 'bad', avgMs, reason: 'мост не доходит до выхода (проверка агента)' };
+  // Проверка панели — одна точка наблюдения: путь до моста от неё может резаться (ТСПУ, маршрутизация), пока клиенты ходят.
+  // Поэтому сама по себе она маршрут не краснит и алерт не поднимает, только жёлтый.
+  const panel = rows.filter((r) => r.source === 'panel');
+  if (panel.length > 0 && panel.every((r) => !r.ok)) {
+    return { tone: 'warn', avgMs, reason: 'панель не достучалась до моста (агент до выхода доходит): путь от панели до моста мог быть недоступен, клиентов это не обязательно касается' };
   }
   const failed = rows.filter((r) => !r.ok).length;
   if (failed > 0) return { tone: 'warn', avgMs, reason: `часть проверок не прошла: ${failed} из ${rows.length}` };
