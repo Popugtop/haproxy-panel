@@ -14,7 +14,8 @@ export function useFleetTraffic() {
 }
 
 export const useRoutes = () => useQuery({ queryKey: ['routes'], queryFn: () => api.get<{ routes: RouteDto[] }>('/api/routes'), refetchInterval: 10_000 });
-export const useExits = () => useQuery({ queryKey: ['exits'], queryFn: () => api.get<{ exits: ExitRow[] }>('/api/exits') });
+/** Состояние агентов на выходах меняется само (подключился, пересчитал правила), поэтому список обновляется. */
+export const useExits = (refetchMs = 10_000) => useQuery({ queryKey: ['exits'], queryFn: () => api.get<{ exits: ExitRow[] }>('/api/exits'), refetchInterval: refetchMs });
 export const useNodeConfig = (id: string, refetchMs = 6_000) => useQuery({ queryKey: ['config', id], queryFn: () => api.get<ConfigState>(`/api/nodes/${id}/config`), refetchInterval: refetchMs });
 
 export const useClients = (nodeId?: string) =>

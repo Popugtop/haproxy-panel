@@ -27,6 +27,19 @@ beforeEach(() => {
 });
 
 describe('ExitAgentDialog', () => {
+  it('для уже подключённого агента не выпускает новый токен', async () => {
+    agent = { nodeId: 'x1', status: 'online', version: '0.3.0', firewall: null };
+    render(
+      <ThemeProvider theme="dark">
+        <QueryClientProvider client={new QueryClient()}>
+          <ExitAgentDialog exit={{ ...exit, agent }} onClose={() => {}} />
+        </QueryClientProvider>
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(screen.getByText(/Агент подключился/)).toBeTruthy());
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('выпускает токен при открытии и показывает команду с --exit, пока агент не подключился', async () => {
     mount();
     await waitFor(() => expect(screen.getByText(/bash -s -- enr_abc --exit/)).toBeTruthy());

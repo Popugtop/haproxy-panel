@@ -13,11 +13,12 @@ import { Notice } from './ui';
  * пересчитываются при любом изменении списка мостов). Окно показывает команду установки и ждёт подключения агента.
  */
 export function ExitAgentDialog({ exit, onClose }: { exit: ExitRow | null; onClose: () => void }) {
-  const exits = useExits();
+  const exits = useExits(3_000);
   const issue = useMutation({ mutationFn: (id: string) => api.post<{ enrollment: Enrollment }>(`/api/exits/${id}/agent`, {}) });
   useOnOpen(!!exit, () => {
     issue.reset();
-    if (exit) issue.mutate(exit.id);
+    // Агент уже подключён: новый токен не нужен (и выпуск нового сбросил бы неиспользованный старый).
+    if (exit && exit.agent?.status !== 'online') issue.mutate(exit.id);
   });
   const live = exits.data?.exits.find((e) => e.id === exit?.id)?.agent;
   const connected = live?.status === 'online';
