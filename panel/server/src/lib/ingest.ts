@@ -8,6 +8,33 @@ export const RAW_RES = 15;
 /** Дельта накопительного счётчика. Значение меньше предыдущего — рестарт процесса: дельта = новое значение. */
 export const delta = (cur: number, prev: number): number => (cur >= prev ? cur - prev : cur);
 
+/** Быстрее 100 Гбит/с на одном сервере не бывает: больший прирост — сбой счётчика, а не трафик. */
+export const MAX_BYTES_PER_SEC = 12.5e9;
+
+/**
+ * Прирост трафика интерфейсов за интервал. Считается по каждому интерфейсу отдельно: общая сумма «прыгает» при появлении
+ * или исчезновении интерфейса (туннель netbird, docker), и разность сумм давала терабайты, которых не было.
+ * Новый интерфейс в этом шаге ничего не добавляет, счётчик, который уменьшился, — сброс: этот шаг пропускается.
+ */
+export function netStep(m: Metrics['sys']['net'], prev: Counters, dt: number): { rx: number; tx: number } {
+  let rx = 0;
+  let tx = 0;
+  if (prev.ifaces) {
+    for (const i of m.ifaces) {
+      const p = prev.ifaces[i.name];
+      if (!p) continue;
+      if (i.rx >= p.rx) rx += i.rx - p.rx;
+      if (i.tx >= p.tx) tx += i.tx - p.tx;
+    }
+  } else {
+    // Старый снимок без интерфейсов: суммы сравниваем, но уменьшение — это сброс, а не новые терабайты.
+    if (m.rxBytes >= prev.rx) rx = m.rxBytes - prev.rx;
+    if (m.txBytes >= prev.tx) tx = m.txBytes - prev.tx;
+  }
+  const cap = MAX_BYTES_PER_SEC * dt;
+  return { rx: rx > cap ? 0 : rx, tx: tx > cap ? 0 : tx };
+}
+
 export interface Computed {
   live: LiveData;
   counters: Counters;
@@ -24,10 +51,15 @@ export function compute(m: Metrics, now: number, prev: Counters | null): Compute
   const dt = prev ? (now - prev.ts) / 1000 : 0;
   const hasStep = prev !== null && dt > 0.5;
 
-  const rx = hasStep ? delta(m.sys.net.rxBytes, prev.rx) : 0;
-  const tx = hasStep ? delta(m.sys.net.txBytes, prev.tx) : 0;
+  const { rx, tx } = hasStep ? netStep(m.sys.net, prev, dt) : { rx: 0, tx: 0 };
 
-  const counters: Counters = { ts: now, rx: m.sys.net.rxBytes, tx: m.sys.net.txBytes, backends: {} };
+  const counters: Counters = {
+    ts: now,
+    rx: m.sys.net.rxBytes,
+    tx: m.sys.net.txBytes,
+    ifaces: Object.fromEntries(m.sys.net.ifaces.map((i) => [i.name, { rx: i.rx, tx: i.tx }])),
+    backends: {},
+  };
   const backendSteps: NonNullable<Computed['step']>['backends'] = [];
   const liveBackends: LiveData['backends'] = [];
 

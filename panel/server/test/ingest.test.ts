@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { schema, type DB } from '../src/db/index.js';
-import { compute, delta, Ingestor } from '../src/lib/ingest.js';
+import { compute, delta, Ingestor, netStep } from '../src/lib/ingest.js';
 import { makeNode, metrics, testDb } from './helpers.js';
 
 let db: DB;
@@ -86,5 +86,35 @@ describe('Ingestor + БД', () => {
     await ing.ingest(node.id, metrics({ rx: 300, tx: 300 }), t0 + 20_000); // 00:00:10 (следующие сутки)
     const rows = await db.select().from(schema.nodeDaily).where(eq(schema.nodeDaily.nodeId, node.id)).orderBy(schema.nodeDaily.day);
     expect(rows.map((r) => [r.day, r.rxBytes])).toEqual([['2026-11-06', 100], ['2026-11-07', 200]]);
+  });
+});
+
+describe('прирост трафика по интерфейсам', () => {
+  const net = (ifaces: { name: string; rx: number; tx: number }[]) => ({ rxBytes: ifaces.reduce((a, i) => a + i.rx, 0), txBytes: ifaces.reduce((a, i) => a + i.tx, 0), ifaces });
+  const prevOf = (ifaces: Record<string, { rx: number; tx: number }>) => ({ ts: 0, rx: 0, tx: 0, ifaces, backends: {} });
+
+  it('обычный прирост по интерфейсам', () => {
+    const r = netStep(net([{ name: 'eth0', rx: 1500, tx: 3000 }]), prevOf({ eth0: { rx: 1000, tx: 2000 } }), 15);
+    expect(r).toEqual({ rx: 500, tx: 1000 });
+  });
+
+  it('появился новый интерфейс (туннель): его накопленные терабайты не считаются трафиком шага', () => {
+    const r = netStep(net([{ name: 'eth0', rx: 1100, tx: 1100 }, { name: 'wt0', rx: 9e12, tx: 9e12 }]), prevOf({ eth0: { rx: 1000, tx: 1000 } }), 15);
+    expect(r).toEqual({ rx: 100, tx: 100 });
+  });
+
+  it('интерфейс пропал: сумма упала, но это не сброс счётчика с «возвратом» всего накопленного', () => {
+    const r = netStep(net([{ name: 'eth0', rx: 1100, tx: 1100 }]), prevOf({ eth0: { rx: 1000, tx: 1000 }, wt0: { rx: 9e12, tx: 9e12 } }), 15);
+    expect(r).toEqual({ rx: 100, tx: 100 });
+  });
+
+  it('сброс счётчика интерфейса пропускает шаг; нереальная скорость отбрасывается', () => {
+    expect(netStep(net([{ name: 'eth0', rx: 50, tx: 50 }]), prevOf({ eth0: { rx: 9e12, tx: 9e12 } }), 15)).toEqual({ rx: 0, tx: 0 });
+    expect(netStep(net([{ name: 'eth0', rx: 5e12, tx: 5e12 }]), prevOf({ eth0: { rx: 0, tx: 0 } }), 15)).toEqual({ rx: 0, tx: 0 }); // 333 ТБ/с
+  });
+
+  it('старый снимок без интерфейсов: уменьшение суммы — не новые терабайты', () => {
+    const r = netStep(net([{ name: 'eth0', rx: 100, tx: 100 }]), { ts: 0, rx: 9e12, tx: 9e12, backends: {} }, 15);
+    expect(r).toEqual({ rx: 0, tx: 0 });
   });
 });

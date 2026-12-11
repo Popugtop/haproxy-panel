@@ -131,6 +131,8 @@ export interface Counters {
   ts: number;
   rx: number;
   tx: number;
+  /** Счётчики по интерфейсам: сумму по ним считать нельзя, набор интерфейсов меняется (подъём туннеля, docker). */
+  ifaces?: Record<string, { rx: number; tx: number }>;
   backends: Record<string, { bin: number; bout: number }>;
 }
 
