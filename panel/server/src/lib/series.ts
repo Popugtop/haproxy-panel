@@ -148,6 +148,7 @@ export async function fleetSeries(db: DB, nowMs = Date.now()): Promise<FleetSeri
       rx: sql<string>`sum(${nm.rxBytes}) / nullif(sum(${nm.dt}), 0)`.as('rx'),
     })
     .from(nm)
+    .innerJoin(schema.nodes, and(eq(schema.nodes.id, nm.nodeId), eq(schema.nodes.role, 'bridge')))
     // Строки с большим dt покрывают провал в связи (агент молчал) — в график скорости они не годятся.
     .where(and(eq(nm.res, RES.raw), lte(nm.dt, 45), gte(nm.ts, from), lt(nm.ts, new Date(nowMs + 60_000))))
     .groupBy(b, nm.nodeId)

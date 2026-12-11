@@ -39,7 +39,9 @@ export async function trafficSummary(db: DB, nowMs = Date.now()): Promise<Traffi
       totalRx: sql<string>`coalesce(sum(${d.rxBytes}), 0)`,
       since: sql<string | null>`min(${d.day})::text`,
     })
-    .from(d);
+    .from(d)
+    // Серверы-выходы в трафик мостов не входят: через них идёт и трафик напрямую, мимо мостов.
+    .innerJoin(schema.nodes, and(sql`${schema.nodes.id} = ${d.nodeId}`, sql`${schema.nodes.role} = 'bridge'`));
   return {
     day,
     today: { tx: Number(r!.todayTx), rx: Number(r!.todayRx) },
@@ -103,7 +105,7 @@ export async function trafficStats(db: DB, o: { from: string; to: string; by: Gr
     const rows = await db
       .select({ id: d.nodeId, name: schema.nodes.name, day: sql<string>`${d.day}::text`, tx: d.txBytes })
       .from(d)
-      .innerJoin(schema.nodes, sql`${schema.nodes.id} = ${d.nodeId}`)
+      .innerJoin(schema.nodes, and(sql`${schema.nodes.id} = ${d.nodeId}`, sql`${schema.nodes.role} = 'bridge'`))
       .where(and(gte(d.day, o.from), lte(d.day, o.to)));
     for (const r of rows) add(r.id, r.name, r.day, Number(r.tx));
   } else {

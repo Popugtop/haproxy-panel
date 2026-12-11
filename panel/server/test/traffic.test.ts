@@ -49,6 +49,17 @@ describe('сводка трафика', () => {
   });
 });
 
+describe('серверы-выходы не входят в трафик мостов', () => {
+  it('их суточные байты не попадают ни в сводку, ни в статистику', async () => {
+    const x = (await makeNode(t.db, { name: 'Выход · США', role: 'exit' })).id;
+    await t.db.insert(schema.nodeDaily).values({ nodeId: x, day: '2026-11-11', txBytes: 500 * GB, rxBytes: 500 * GB });
+    expect((await trafficSummary(t.db, NOW)).today.tx).toBe(8 * GB);
+    const s = await trafficStats(t.db, { from: '2026-11-11', to: '2026-11-11', by: 'node', top: 10 });
+    expect(s.series.map((g) => g.name)).not.toContain('Выход · США');
+    expect(s.total).toBe(8 * GB);
+  });
+});
+
 describe('статистика по дням', () => {
   it('daysBetween включает обе границы', () => {
     expect(daysBetween('2026-10-30', '2026-11-02')).toEqual(['2026-10-30', '2026-10-31', '2026-11-01', '2026-11-02']);
